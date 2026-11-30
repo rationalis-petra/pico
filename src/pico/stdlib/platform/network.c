@@ -134,6 +134,37 @@ static void build_socket_peer_address_fn(PiType* type, Assembler* ass, PiAllocat
     delete_c_type(fn_ctype, pia);
 }
 
+static void build_socket_send_buffer_size_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+    CType fn_ctype = mk_fn_ctype(pia, 1,
+                                 "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
+                                 mk_result_ctype(pia, mk_primint_ctype((CPrimInt){CInt, Unsigned}), mk_primint_ctype((CPrimInt){CInt, Unsigned})));
+
+    convert_c_fn(socket_send_buffer_size, &fn_ctype, type, ass, a, point); 
+
+    delete_c_type(fn_ctype, pia);
+}
+
+static void build_socket_receive_buffer_size_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+    CType fn_ctype = mk_fn_ctype(pia, 1,
+                                 "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
+                                 mk_result_ctype(pia, mk_primint_ctype((CPrimInt){CInt, Unsigned}), mk_primint_ctype((CPrimInt){CInt, Unsigned})));
+
+    convert_c_fn(socket_receive_buffer_size, &fn_ctype, type, ass, a, point); 
+
+    delete_c_type(fn_ctype, pia);
+}
+
+static void build_query_mtu_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+    CType fn_ctype = mk_fn_ctype(pia, 2,
+                                 "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
+                                 "dest", mk_net_address_ctype(pia),
+                                 mk_result_ctype(pia, mk_primint_ctype((CPrimInt){CInt, Unsigned}), mk_primint_ctype((CPrimInt){CInt, Unsigned})));
+
+    convert_c_fn(query_mtu, &fn_ctype, type, ass, a, point); 
+
+    delete_c_type(fn_ctype, pia);
+}
+
 static void build_multicast_join_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
@@ -157,9 +188,8 @@ static void build_multicast_leave_fn(PiType* type, Assembler* ass, PiAllocator* 
 }
 
 static void build_multicast_set_hops_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
-    CType fn_ctype = mk_fn_ctype(pia, 3,
+    CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
-                                 "family", mk_primint_ctype((CPrimInt){CChar, Unsigned}),
                                  "hops", mk_primint_ctype((CPrimInt){CChar, Unsigned}),
                                  mk_net_status_ctype(pia));
 
@@ -169,9 +199,8 @@ static void build_multicast_set_hops_fn(PiType* type, Assembler* ass, PiAllocato
 }
 
 static void build_multicast_set_loopback_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
-    CType fn_ctype = mk_fn_ctype(pia, 3,
+    CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "socket", mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
-                                 "family", mk_primint_ctype((CPrimInt){CChar, Unsigned}),
                                  "hops", mk_primint_ctype((CPrimInt){CChar, Unsigned}),
                                  mk_net_status_ctype(pia));
 
@@ -320,8 +349,9 @@ static void build_completion_ring_wait_fn(PiType* type, Assembler* ass, PiAlloca
                                  "ring",   mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
                                  "buffer", mk_buffer_ctype(pia),
                                  "min_completions",   mk_primint_ctype((CPrimInt){CInt, Unsigned}),
-                                 "timeout_ms",        mk_primint_ctype((CPrimInt){CInt, Unsigned}),
-                                 mk_result_ctype(pia, mk_primint_ctype((CPrimInt){CLongLong, Unsigned}), mk_primint_ctype((CPrimInt){CInt, Unsigned})));
+                                 "timeout_ms",        mk_primint_ctype((CPrimInt){CInt, Signed}),
+                                 mk_result_ctype(pia, mk_primint_ctype((CPrimInt){CLongLong, Unsigned}),
+                                                            mk_primint_ctype((CPrimInt){CInt, Unsigned})));
 
     convert_c_fn(completion_ring_wait, &fn_ctype, type, ass, a, point); 
 
@@ -426,10 +456,10 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
                                          "reuse-address",   mk_prim_type(pia, Bool),
                                          "reuse-port",      mk_prim_type(pia, Bool),
                                          "reuse-broadcast", mk_prim_type(pia, Bool),
-                                         "tcp_nodelay",     mk_prim_type(pia, Bool),
+                                         "tcp-nodelay",     mk_prim_type(pia, Bool),
                                          "ipv6-only",       mk_prim_type(pia, Bool),
-                                         "recv-buf-bytes", mk_type_app(pia, get_maybe_type(), mk_prim_type(pia, UInt_32)),
-                                         "send-buf-bytes", mk_type_app(pia, get_maybe_type(), mk_prim_type(pia, UInt_32))));
+                                         "receive-buffer-bytes", mk_type_app(pia, get_maybe_type(), mk_prim_type(pia, UInt_32)),
+                                         "send-buffer-bytes",    mk_type_app(pia, get_maybe_type(), mk_prim_type(pia, UInt_32))));
     type = (PiType) {.sort = TType};
     name = string_to_name(mv_string("SocketOptions"));
     add_def(module, name, type, &typep, null_segments, NULL);
@@ -506,7 +536,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
     PiType* net_status_ty = e->value;
 
     PiType* comp_payload =
-        mk_sz_enum_type(pia, 8, 3, 
+        mk_sz_enum_type(pia, 8, 7, 
                         "accept",        2, socket_ty, net_address_ty,
                         "send",          1, mk_prim_type(pia, UInt_64),
                         "receive",       1, mk_prim_type(pia, UInt_64),
@@ -519,7 +549,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
                           mk_struct_type(pia, 3,
                                          "task",        task_ty,
                                          "user_data",   mk_prim_type(pia, UInt_64),
-                                         "data", comp_payload));
+                                         "result", comp_payload));
     type = (PiType) {.sort = TType};
     name = string_to_name(mv_string("Completion"));
     add_def(module, name, type, &typep, null_segments, NULL);
@@ -527,6 +557,43 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
     e = get_def_internal(name, module);
     PiType* completion_ty = e->value;
 
+    /** Constants */
+    uint64_t val = 20;
+    type = (PiType) {.sort = TPrim, .prim = UInt_64};
+    name = string_to_name(mv_string("ipv4-header-size"));
+    add_def(module, name, type, &val, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+
+    val = 40;
+    type = (PiType) {.sort = TPrim, .prim = UInt_64};
+    name = string_to_name(mv_string("ipv6-base-header-size"));
+    add_def(module, name, type, &val, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+
+    val = 8;
+    type = (PiType) {.sort = TPrim, .prim = UInt_64};
+    name = string_to_name(mv_string("udp-header-size"));
+    add_def(module, name, type, &val, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+
+    val = 20;
+    type = (PiType) {.sort = TPrim, .prim = UInt_64};
+    name = string_to_name(mv_string("tcp-min-header-size"));
+    add_def(module, name, type, &val, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+
+    val = 60;
+    type = (PiType) {.sort = TPrim, .prim = UInt_64};
+    name = string_to_name(mv_string("tcp-max-header-size"));
+    add_def(module, name, type, &val, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+
+    /** Procedures */
     typep = mk_proc_type(pia, 0, net_status_ty);
     build_init_network_system_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("init"));
@@ -595,6 +662,30 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
     clear_assembler(ass);
 
+    typep = mk_proc_type(pia, 1, socket_ty, mk_type_app(pia, get_result_type(), mk_prim_type(pia, UInt_32), net_err_ty));
+    build_socket_send_buffer_size_fn(typep, ass, pia, &ra, &point);
+    name = string_to_name(mv_string("socket-send-buffer-size"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
+    typep = mk_proc_type(pia, 1, socket_ty, mk_type_app(pia, get_result_type(), mk_prim_type(pia, UInt_32), net_err_ty));
+    build_socket_receive_buffer_size_fn(typep, ass, pia, &ra, &point);
+    name = string_to_name(mv_string("socket-receive-buffer-size"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
+    typep = mk_proc_type(pia, 2, socket_ty, net_address_ty, mk_type_app(pia, get_result_type(), mk_prim_type(pia, UInt_32), net_err_ty));
+    build_query_mtu_fn(typep, ass, pia, &ra, &point);
+    name = string_to_name(mv_string("query-mtu"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
     typep = mk_proc_type(pia, 2, socket_ty, multicast_group_ty, net_status_ty);
     build_multicast_join_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("multicast-join"));
@@ -611,7 +702,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
     clear_assembler(ass);
 
-    typep = mk_proc_type(pia, 3, socket_ty, net_family_ty, mk_prim_type(pia, UInt_8), net_status_ty);
+    typep = mk_proc_type(pia, 2, socket_ty, mk_prim_type(pia, UInt_8), net_status_ty);
     build_multicast_set_hops_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("multicast-set-hops"));
     fn_segments.code = get_instructions(ass);
@@ -619,7 +710,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
     clear_assembler(ass);
 
-    typep = mk_proc_type(pia, 3, socket_ty, net_family_ty, mk_prim_type(pia, Bool), net_status_ty);
+    typep = mk_proc_type(pia, 2, socket_ty, mk_prim_type(pia, Bool), net_status_ty);
     build_multicast_set_loopback_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("multicast-set-loopback"));
     fn_segments.code = get_instructions(ass);
@@ -645,7 +736,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
 
     typep = mk_proc_type(pia, 1, ring_ty, net_status_ty);
     build_destroy_completion_ring_fn(typep, ass, pia, &ra, &point);
-    name = string_to_name(mv_string("create-completion-ring"));
+    name = string_to_name(mv_string("destroy-completion-ring"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
@@ -740,7 +831,7 @@ void add_network_module(Assembler *ass, Module *platform, RegionAllocator* regio
                          ring_ty,
                          mk_type_app(pia, get_slice_type(), completion_ty, net_err_ty),
                          mk_prim_type(pia, UInt_32),
-                         mk_prim_type(pia, UInt_32),
+                         mk_prim_type(pia, Int_32),
                          mk_type_app(pia, get_result_type(), mk_prim_type(pia, UInt_64), net_err_ty));
     build_completion_ring_wait_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("completion-ring-wait"));

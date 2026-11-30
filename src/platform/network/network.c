@@ -3,16 +3,19 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <linux/io_uring.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <pthread.h>
 #include <stdatomic.h>
-#include <stdlib.h>
-#include <string.h>
 #include <sys/mman.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "platform/signals.h"
 #include "platform/memory/allocator.h"
@@ -20,6 +23,8 @@
 
 #define MAX_SOCKETS 65536u
 #define MAX_RINGS   1024u
+
+OPTION_TYPE(Socket, Socket)
 
 
 /**
@@ -348,10 +353,18 @@ SocketResult open_socket(NetFamily family, NetProtocol protocol, SocketOptions o
         setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6only, sizeof(v6only));
     }
     if (opts.recv_buf_bytes.type == Some) {
+        if (opts.recv_buf_bytes.val == 0) {
+            close(fd);
+            return (SocketResult){.sort = Err, .error = NetInvalidArgument};
+        }
         int rcv = (int)opts.recv_buf_bytes.val;
         setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcv, sizeof(rcv));
     }
     if (opts.send_buf_bytes.type == Some) {
+        if (opts.send_buf_bytes.val == 0) {
+            close(fd);
+            return (SocketResult){.sort = Err, .error = NetInvalidArgument};
+        }
         int snd = (int)opts.send_buf_bytes.val;
         setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &snd, sizeof(snd));
     }
@@ -476,6 +489,156 @@ AddressResult socket_peer_address(Socket sock) {
         : (AddressResult){.sort = Err, .error = NetOS};
 }
 
+static U32Result getsockopt_u32(Socket socket, int level, int optname) {
+    SocketSlot* s = acquire_socket(socket);
+    if (!s)
+        return (U32Result){.sort = Err, .error = NetInvalidArgument};
+
+    int val = 0;
+    socklen_t len = sizeof(val);
+    if (getsockopt(s->fd, level, optname, &val, &len) != 0) {
+        int e = errno;
+        pthread_mutex_unlock(&s->lock);
+        return (U32Result) {
+            .sort = Err, .error = map_errno(e),
+        };
+    }
+
+    if (val < 0) {
+        return (U32Result) {
+            .sort = Err, .error = NetOS,
+        };
+    }
+
+    return (U32Result) {
+        .sort = Ok, .value = (uint32_t)val,
+    };
+}
+
+U32Result socket_send_buffer_size(Socket sock) {
+    return getsockopt_u32(sock, SOL_SOCKET, SO_SNDBUF);
+}
+
+U32Result socket_receive_buffer_size(Socket sock) {
+    return getsockopt_u32(sock, SOL_SOCKET, SO_RCVBUF);
+}
+/* Fallback helper: query interface MTU via SIOCGIFMTU on a temporary socket. */
+static U32Result query_if_mtu_by_name(const char *ifname) {
+    if (!ifname || ifname[0] == '\0') {
+        return (U32Result) {
+            .sort = Err, .error = NetInvalidArgument,
+        };
+    }
+
+    int s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (s < 0) {
+        return (U32Result) {
+            .sort = Err, .error = map_errno(errno),
+        };
+    }
+
+    struct ifreq ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "%s", ifname);
+
+    if (ioctl(s, SIOCGIFMTU, &ifr) != 0) {
+        int e = errno;
+        close(s);
+        return (U32Result) {
+            .sort = Err, .error = map_errno(e),
+        };
+    }
+
+    close(s);
+    if (ifr.ifr_mtu <= 0) {
+        return (U32Result) {.sort = Err, .error = NetOS,};
+    }
+    return (U32Result) {
+        .sort = Ok, .value = (uint32_t)ifr.ifr_mtu,
+    };
+}
+
+U32Result query_mtu(Socket sock, NetAddress dest) {
+    SocketSlot* s = acquire_socket(sock);
+    if (!s) 
+        return (U32Result) {.sort = Err, .error = NetInvalidArgument,};
+
+    if (s->family != dest.sort) {
+        pthread_mutex_unlock(&s->lock);
+        return (U32Result) {.sort = Err, .error = NetInvalidArgument,};
+    }
+
+    struct sockaddr_storage target;
+    socklen_t target_len = 0;
+    if (!net_addr_to_sockaddr(dest, &target, &target_len)) {
+        pthread_mutex_unlock(&s->lock);
+        return (U32Result) {.sort = Err, .error = NetInvalidArgument,};
+    }
+
+    /* Probe via a temporary connected socket of the same domain/type so Linux
+     * resolves route/PMTU for `dest` without mutating `sock`'s connection state. */
+    int domain = (dest.sort == FamilyIPv4) ? AF_INET : AF_INET6;
+    int type = (s->protocol == ProtocolTCP) ? SOCK_STREAM : SOCK_DGRAM;
+    int probe = socket(domain, type | SOCK_CLOEXEC, 0);
+    if (probe < 0) {
+        int e = errno;
+        pthread_mutex_unlock(&s->lock);
+        return (U32Result) {
+            .sort = Err, .error = map_errno(e),
+        };
+    }
+
+    if (dest.sort == FamilyIPv4) {
+        int pmtud = IP_PMTUDISC_WANT;
+        setsockopt(probe, IPPROTO_IP, IP_MTU_DISCOVER, &pmtud, sizeof(pmtud));
+    } else {
+        int pmtud = IPV6_PMTUDISC_WANT;
+        setsockopt(probe, IPPROTO_IPV6, IPV6_MTU_DISCOVER, &pmtud, sizeof(pmtud));
+    }
+
+    if (connect(probe, (const struct sockaddr *)&target, target_len) != 0) {
+        int e = errno;
+        close(probe);
+        pthread_mutex_unlock(&s->lock);
+        return (U32Result) {
+            .sort = Err, .error = map_errno(e),
+        };
+    }
+
+    int mtu = 0;
+    socklen_t opt_len = sizeof(mtu);
+    int rc = -1;
+    if (dest.sort == FamilyIPv4) {
+        rc = getsockopt(probe, IPPROTO_IP, IP_MTU, &mtu, &opt_len);
+    } else {
+        rc = getsockopt(probe, IPPROTO_IPV6, IPV6_MTU, &mtu, &opt_len);
+    }
+
+    int sock_err = errno;
+    close(probe);
+
+    pthread_mutex_unlock(&s->lock);
+    if (rc == 0 && mtu > 0) {
+        return (U32Result) {
+            .sort = Ok, .value = (uint32_t)mtu,
+        };
+    }
+
+    /* Fallback to default interface MTU if IP_MTU/IPV6_MTU isn't populated yet. */
+    char ifname[IF_NAMESIZE];
+    if (if_indextoname(1, ifname) != NULL) {
+        U32Result if_res = query_if_mtu_by_name(ifname);
+        if (if_res.sort == Ok) {
+            pthread_mutex_unlock(&s->lock);
+            return if_res;
+        }
+    }
+
+    return (U32Result) {
+        .sort = Err, .error = map_errno(sock_err),
+    };
+}
+
 /* 
  * Multicast Membership & Controls (IPv4 & IPv6)
  */
@@ -553,12 +716,12 @@ NetStatus multicast_leave(Socket sock, MulticastGroup mcast) {
 
 /* Optional multicast sender/loopback tuning (all return net_error).
  * `hops` (TTL on IPv4, hop limit on IPv6): 0 = local/default, >0 = hop count. */
-NetStatus multicast_set_hops(Socket socket, NetFamily family, uint8_t hops) {
+NetStatus multicast_set_hops(Socket socket, uint8_t hops) {
     SocketSlot* s = acquire_socket(socket);
     if (!s) {
         return make_error(NetInvalidArgument);
     }
-    if (family == FamilyIPv4) {
+    if (s->family == FamilyIPv4) {
         int ttl = (hops == 0) ? 1 : (int)hops;
         if (setsockopt(s->fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof(ttl)) != 0) {
             int e = errno;
@@ -568,7 +731,7 @@ NetStatus multicast_set_hops(Socket socket, NetFamily family, uint8_t hops) {
             pthread_mutex_unlock(&s->lock);
         return (NetStatus){.sort = Ok};
     }
-    if (family == FamilyIPv6) {
+    if (s->family == FamilyIPv6) {
         int h = (hops == 0) ? 1 : (int)hops;
         if (setsockopt(s->fd, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, &h, sizeof(h)) != 0) {
             int e = errno;
@@ -582,11 +745,11 @@ NetStatus multicast_set_hops(Socket socket, NetFamily family, uint8_t hops) {
     return make_error(NetInvalidArgument);
 }
 
-NetStatus multicast_set_loopback(Socket socket, NetFamily family, bool enabled) {
+NetStatus multicast_set_loopback(Socket socket, bool enabled) {
     SocketSlot* s = acquire_socket(socket);
     if (!s) return make_error(NetInvalidArgument);
     int val = enabled ? 1 : 0;
-    if (family == FamilyIPv4) {
+    if (s->family == FamilyIPv4) {
         if (setsockopt(s->fd, IPPROTO_IP, IP_MULTICAST_LOOP, &val, sizeof(val)) != 0) {
             int e = errno;
             pthread_mutex_unlock(&s->lock);
@@ -595,7 +758,7 @@ NetStatus multicast_set_loopback(Socket socket, NetFamily family, bool enabled) 
         pthread_mutex_unlock(&s->lock);
         return (NetStatus){.sort = Ok};
     }
-    if (family == FamilyIPv6) {
+    if (s->family == FamilyIPv6) {
         unsigned int uval = enabled ? 1u : 0u;
         if (setsockopt(s->fd, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, &uval, sizeof(uval)) != 0) {
             int e = errno;
@@ -1162,7 +1325,7 @@ SubmitResult submit_cancel(Ring ring, Task target_task, uint64_t user_data) {
  * Completion Polling / Waiting
  */
 
-static Socket register_accepted_fd(int client_fd, NetFamily family, NetProtocol proto) {
+static SocketOption register_accepted_fd(int client_fd, NetFamily family, NetProtocol proto) {
     pthread_mutex_lock(&g_table_lock);
     uint32_t found = MAX_SOCKETS;
     for (uint32_t i = 0; i < MAX_SOCKETS; i++) {
@@ -1174,7 +1337,7 @@ static Socket register_accepted_fd(int client_fd, NetFamily family, NetProtocol 
     if (found == MAX_SOCKETS) {
         pthread_mutex_unlock(&g_table_lock);
         close(client_fd);
-        return NET_INVALID_ID;
+        return (SocketOption){.type = None};
     }
 
     SocketSlot* s = &g_socks[found];
@@ -1187,7 +1350,7 @@ static Socket register_accepted_fd(int client_fd, NetFamily family, NetProtocol 
     pthread_mutex_unlock(&s->lock);
     pthread_mutex_unlock(&g_table_lock);
 
-    return make_handle(gen, found);
+    return (SocketOption){.type = Some, .val = make_handle(gen, found)};
 }
 
 CountResult completion_ring_wait(
@@ -1243,12 +1406,13 @@ CountResult completion_ring_wait(
                     case CAccept: {
                         NetFamily fam = (task->addr_storage.ss_family == AF_INET6)
                             ? FamilyIPv6 : FamilyIPv4;
-                        comp.accept.client_sock = register_accepted_fd(cqe->res, fam, ProtocolTCP);
-                        sockaddr_to_net_addr(&task->addr_storage, &comp.accept.peer_addr);
-                        if (comp.accept.client_sock == NET_INVALID_ID) {
+                        SocketOption client_sock = register_accepted_fd(cqe->res, fam, ProtocolTCP); 
+                        if (client_sock.type == None) {
                             comp.sort = CError;
                             comp.error = NetNoMemory;
                         }
+                        comp.accept.client_sock = client_sock.val;
+                        sockaddr_to_net_addr(&task->addr_storage, &comp.accept.peer_addr);
                         break;
                     }
                     case CConnect:

@@ -10,8 +10,6 @@
  *  Core Handles
  */
 
-#define NET_INVALID_ID ((uint64_t)0)
-
 typedef uint64_t Socket;
 typedef uint64_t Ring;
 typedef uint64_t Task;
@@ -98,6 +96,14 @@ typedef struct {
     U32Option send_buf_bytes;
 } SocketOptions;
 
+typedef struct {
+    Result_t sort;
+    union {
+        uint32_t value;
+        NetErrorCode error;
+    };
+} U32Result;
+
 /** 
  * Socket Lifecycle
  */
@@ -113,6 +119,9 @@ NetStatus socket_listen(Socket sock, int32_t backlog);
 AddressResult socket_local_address(Socket sock);
 AddressResult socket_peer_address(Socket sock);
 
+U32Result socket_send_buffer_size(Socket sock);
+U32Result socket_receive_buffer_size(Socket sock);
+U32Result query_mtu(Socket sock, NetAddress dest);
 
 /**
  * Multicast Membership & Socket Controls 
@@ -129,8 +138,8 @@ NetStatus multicast_leave(Socket sock, MulticastGroup mcast);
 
 /* Optional multicast sender/loopback tuning (all return NetStatus).
  * `hops` (TTL on IPv4, hop limit on IPv6): 0 = local/default, >0 = hop count. */
-NetStatus multicast_set_hops(Socket sock, NetFamily family, uint8_t hops);
-NetStatus multicast_set_loopback(Socket sock, NetFamily family, bool enabled);
+NetStatus multicast_set_hops(Socket sock, uint8_t hops);
+NetStatus multicast_set_loopback(Socket sock, bool enabled);
 NetStatus multicast_set_interface(Socket sock, NetAddress interface);
 
 
