@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "data/string.h"
 
-typedef enum : uint64_t {
+typedef enum : uint8_t {
     Ok,
     Err
 } Result_t;

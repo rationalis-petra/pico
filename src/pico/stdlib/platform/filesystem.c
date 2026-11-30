@@ -8,10 +8,6 @@
 #include "pico/stdlib/platform/submodules.h"
 #include "pico/stdlib/core/kernel.h"
 
-static PiType* file_ty;
-static PiType* file_err_ty;
-static PiType* file_mode_ty;
-
 FileResult relic_open_file(String name, FileMode mode) {
     PiAllocator pia = get_std_perm_allocator();
     Allocator a = convert_to_callocator(&pia);
@@ -178,7 +174,7 @@ void add_filesystem_module(Assembler *ass, Module *platform, RegionAllocator* re
     add_def(module, name, type, &typep, null_segments, NULL);
     clear_assembler(ass);
     e = get_def_internal(name, module);
-    file_ty = e->value;
+    PiType* file_ty = e->value;
 
     typep =
         mk_named_type(pia, "FileError",
@@ -190,7 +186,7 @@ void add_filesystem_module(Assembler *ass, Module *platform, RegionAllocator* re
     add_def(module, name, type, &typep, null_segments, NULL);
     clear_assembler(ass);
     e = get_def_internal(name, module);
-    file_err_ty = e->value;
+    PiType* file_err_ty = e->value;
 
     typep = mk_named_type(pia, "Mode", mk_enum_type(pia, 3, "read", 0, "write", 0, "read-write", 0, "append", 0, "read-append", 0));
     type = (PiType) {.sort = TType};
@@ -198,7 +194,7 @@ void add_filesystem_module(Assembler *ass, Module *platform, RegionAllocator* re
     add_def(module, name, type, &typep, null_segments, NULL);
     clear_assembler(ass);
     e = get_def_internal(name, module);
-    file_mode_ty = e->value;
+    PiType* file_mode_ty = e->value;
 
     typep = mk_proc_type(pia, 0, mk_string_type(pia));
     build_current_dir_fn(typep, ass, pia, &ra, &point);

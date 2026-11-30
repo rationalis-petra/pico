@@ -2420,7 +2420,7 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
                 break;
             }
             case IEAbsSymbol: {
-                SynRef new_impl = new_syntax(ctx.tape);//mem_alloc(sizeof(Syntax), ctx.a);
+                SynRef new_impl = new_syntax(ctx.tape);
                 set_syntax(new_impl,
                            (Syntax) {
                                .type = SAbsVariable,

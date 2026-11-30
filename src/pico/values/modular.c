@@ -523,6 +523,9 @@ Result add_def(Module* module, Name name, PiType type, void* data, Segments segm
     if (old_entry) {
         declarations = old_entry->declarations;
         old_entry->declarations = NULL;
+        if (old_entry->is_module) {
+            panic(mv_string("TODO: when replacing the defintion of a module, old references must be deleted/cleaned-up/replaced/etc."));
+        }
         delete_module_entry(*old_entry, module);
     } else {
       if (module->header.exports.export_all) {
