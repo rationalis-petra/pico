@@ -472,6 +472,14 @@ typedef struct {
     SynRef body;
 } SynConvert;
 
+typedef struct { 
+    bool is_path;
+    union {
+        SymbolArray path;
+        AbsVariable abvar;
+    };
+} SynDescribe;
+
 typedef struct {
     PiType* type;
     void* value;
@@ -571,7 +579,7 @@ struct Syntax {
 
         // Metaprogramming
         SynRef type_of;
-        SymbolArray to_describe;
+        SynDescribe to_describe;
         RawTree quoted;
         SynCapture capture;
         SynDev dev;

@@ -83,6 +83,36 @@ void run_binary_op_assembler_tests(TestLog *log, Allocator *a) {
         }
     }
 
+    if (test_start(log, mv_string("asm-mov-m32-imm8-sign-extended"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0xC7, 0x44, 0x24, 0x00, 0x01, 0x00, 0x00, 0x00, 0x90 };
+            build_binary_op(Mov, rref8(RSP, 0, sz_32), imm8(1), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
+    if (test_start(log, mv_string("asm-mov-m64-imm8-sign-extended"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0x48, 0xC7, 0x44, 0x24, 0x00, 0x01, 0x00, 0x00, 0x00, 0x90 };
+            build_binary_op(Mov, rref8(RSP, 0, sz_64), imm8(1), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
+    if (test_start(log, mv_string("asm-mov-m64-negative-imm8-sign-extended"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0x48, 0xC7, 0x44, 0x24, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x90 };
+            build_binary_op(Mov, rref8(RSP, 0, sz_64), imm8(-1), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
     if (test_start(log, mv_string("asm-add-r64-r64"))) { // Add RBX, RCX
         ASM_TEST() {
             uint8_t expected[] = { 0x48, 0x03, 0xD9, 0x90 };

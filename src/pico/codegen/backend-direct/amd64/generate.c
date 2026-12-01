@@ -2276,7 +2276,7 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 // Set the tag
                 size_t tag_size = enum_type->enumeration.tag_size / 8;
                 LocationSize sz = tag_size_sz(enum_type->enumeration.tag_size);
-                build_binary_op(Mov, rref8(RSP, 0, sz), imm32(syn.constructor.tag), ass, a, point);
+                build_binary_op(Mov, rref8(RSP, 0, sz), imma(syn.constructor.tag), ass, a, point);
 
                 // Generate each argument
                 for (size_t i = 0; i < syn.variant.args.len; i++) {
@@ -3887,12 +3887,17 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
     }
     case SDescribe: {
         Environment* base = get_addr_base(env);
-        if (syn.to_describe.len == 0) panic(mv_string("unexepcted empty path provided to describe"));
+        EnvEntry entry = {};
 
-        EnvEntry entry = env_lookup(syn.to_describe.data[0], base);
-        for (size_t i = 1; i < syn.to_describe.len; i++) {
-            if (entry.is_module) {
-                ModuleEntry* mentry = get_def_external(syn.to_describe.data[i].name, entry.value);
+        if (syn.to_describe.is_path) {
+            if (syn.to_describe.path.len == 0) panic(mv_string("unexepcted empty path provided to describe"));
+
+            entry = env_lookup(syn.to_describe.path.data[0], base);
+            for (size_t i = 1; i < syn.to_describe.path.len; i++) {
+                if (!entry.is_module && i + 1 != syn.to_describe.path.len) {
+                    throw_error(point, mv_cstr_doc("Non-module in path to describe.", a));
+                }
+                ModuleEntry* mentry = get_def_external(syn.to_describe.path.data[i].name, entry.value);
                 if (mentry) {
                     entry.is_module = mentry->is_module;
                     entry.value = mentry->value;
@@ -3900,9 +3905,12 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 } else {
                     throw_error(point, mv_cstr_doc("Unknown symbol in path to describe.", a));
                 }
-            } else {
-                throw_error(point, mv_cstr_doc("Unknown symbol in path to describe.", a));
             }
+        } else {
+            entry.is_module = false;
+            entry.value = syn.to_describe.abvar.value;
+            entry.type = syn.to_describe.abvar.type;
+            entry.source = syn.to_describe.abvar.source;
         }
         String immediate;
 
@@ -3945,11 +3953,11 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
 
           } else {
               PtrArray lines = mk_ptr_array(8, a);
-              {
-                  PtrArray header = mk_ptr_array(syn.to_describe.len + 1, a);
+              if (syn.to_describe.is_path) {
+                  PtrArray header = mk_ptr_array(syn.to_describe.path.len + 1, a);
                   push_ptr(mk_str_doc(mv_string("Path: "), a), &header);
-                  for (size_t i = 0; i < syn.to_describe.len; i++) {
-                      push_ptr(mk_str_doc(symbol_to_string(syn.to_describe.data[i], a), a), &header);
+                  for (size_t i = 0; i < syn.to_describe.path.len; i++) {
+                      push_ptr(mk_str_doc(symbol_to_string(syn.to_describe.path.data[i], a), a), &header);
                   }
                   push_ptr(mv_sep_doc(header, a), &lines);
               }
@@ -3957,20 +3965,22 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
               {
                   PtrArray moduledesc = mk_ptr_array(2, a);
                   String m_name = name_to_string(module_name(entry.source), a);
-                  push_ptr(mk_str_doc(mv_string("Source Module: "), a), &moduledesc);
+                  push_ptr(mk_str_doc(mv_string("Source Module:"), a), &moduledesc);
                   push_ptr(mk_str_doc(m_name, a), &moduledesc);
                   push_ptr(mv_sep_doc(moduledesc, a), &lines);
               }
               {
                   PtrArray typedesc = mk_ptr_array(2, a);
-                  push_ptr(mk_str_doc(mv_string("Type: "), a), &typedesc);
+                  push_ptr(mk_str_doc(mv_string("Type:"), a), &typedesc);
                   push_ptr(pretty_type(entry.type, default_ptp, a), &typedesc);
                   push_ptr(mv_sep_doc(typedesc, a), &lines);
               }
               {
                   PtrArray valdesc = mk_ptr_array(2, a);
-                  push_ptr(mk_str_doc(mv_string("Value: "), a), &valdesc);
-                  push_ptr(pretty_pi_value(entry.value, entry.type, default_pvp, a), &valdesc);
+                  push_ptr(mk_str_doc(mv_string("Value:"), a), &valdesc);
+                  PrettyValParams params = default_pvp;
+                  params.type.show_named = true;
+                  push_ptr(pretty_pi_value(entry.value, entry.type, params, a), &valdesc);
                   push_ptr(mv_sep_doc(valdesc, a), &lines);
               }
 

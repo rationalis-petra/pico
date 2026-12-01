@@ -607,7 +607,6 @@ Module* atlas_load_pico_target(AtlasInstance* instance, Package* package, Target
      */
     Module* module = target_module(ref, instance->map);
     if (module) return module;
-    Allocator ra = ra_to_gpa(region);
 
     // Does the target have an entry-point? If so, it is an executable,
     // otherwise it is a module.
@@ -618,30 +617,7 @@ Module* atlas_load_pico_target(AtlasInstance* instance, Package* package, Target
         atlas_load_target(instance, package, dep, region, point);
     }
 
-    if (target.filename.type == Some) {
-        out = atlas_load_file(target.filename.val, target.path, package, NULL, target.file_dependencies, region, point);
-    } else {
-        if (target.name.type == None) {
-            AtlasError err = {
-                .message = mv_cstr_doc("Any library/executable without a name must have a filename.", &ra),
-            };
-            throw_at_error(point, err);
-        }
-        ModuleHeader header = (ModuleHeader) {
-            .name = target.name.val,
-            .imports = (Imports) {
-                .clauses = mk_import_clause_array(0, &ra),
-            },
-            .exports = (Exports) {
-                .export_all = true,
-                .clauses = mk_export_clause_array(0, &ra),
-            },
-        };
-        out = mk_module(header, package, NULL);
-        for (size_t i = 0; i < target.file_dependencies.len; i++) {
-            atlas_load_file(target.file_dependencies.data[i], target.path, package, out, (StringSlice){}, region, point);
-        }
-    }
+    out = atlas_load_file(target.filename, target.path, package, NULL, target.file_dependencies, region, point);
     
     set_target_module(ref, out, instance->map); 
     return out;

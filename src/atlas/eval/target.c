@@ -116,14 +116,6 @@ static uint64_t hash_string(String string, uint64_t hash) {
     return hash;
 }
 
-static uint64_t hash_string_option(StringOption opt, uint64_t hash) {
-    hash = hash_num(opt.type, hash);
-    if (opt.type == Some) {
-        hash = hash_string(opt.val, hash);
-    }
-    return hash;
-}
-
 static uint64_t hash_name_option(NameOption opt, uint64_t hash) {
     hash = hash_num(opt.type, hash);
     if (opt.type == Some) {
@@ -194,9 +186,9 @@ uint64_t hash_target(AtlasTarget target) {
     }
     case TPico: {
         PicoTarget pico = target.pico;
-        hash = hash_name_option(pico.name, hash);
+        //hash = hash_name_option(pico.name, hash);
         hash = hash_string(pico.path, hash);
-        hash = hash_string_option(pico.filename, hash);
+        hash = hash_string(pico.filename, hash);
         hash = hash_name_option(pico.entrypoint, hash);
         hash = hash_dependency_array(pico.target_dependencies, hash);
         hash = hash_string_slice(pico.file_dependencies, hash);
@@ -258,9 +250,9 @@ bool target_eq(AtlasTarget lhs, AtlasTarget rhs) {
     return run_eq(lhs.generic.monad, rhs.generic.monad);
   }
   case TPico: {
-    return name_option_eq(lhs.pico.name, rhs.pico.name)
-      && string_eq(lhs.pico.path, rhs.pico.path)
-      && string_option_eq(lhs.pico.filename, rhs.pico.filename)
+    return // name_option_eq(lhs.pico.name, rhs.pico.name) &&
+        string_eq(lhs.pico.path, rhs.pico.path)
+      && string_eq(lhs.pico.filename, rhs.pico.filename)
       && name_option_eq(lhs.pico.entrypoint, rhs.pico.entrypoint)
       && dep_array_eq(lhs.pico.target_dependencies, rhs.pico.target_dependencies)
       && string_slice_eq(lhs.pico.file_dependencies, rhs.pico.file_dependencies)
@@ -370,7 +362,7 @@ typedef struct {
 typedef struct {
     String path;
     DependencyList deps;
-    StringOption filename;
+    String filename;
     StringSlice submodules;
 } RuneLibrary;
 
@@ -429,7 +421,7 @@ static AtlasTarget rune_to_atlas(RuneTarget target, Allocator* a) {
           .type = TPico,
           .pico = {
               .path = target.executable.path,
-              .filename = {.type = Some, .val = target.executable.filename},
+              .filename = target.executable.filename,
               .entrypoint = {
                   .type = Some,
                   .val = string_to_name(target.executable.entry_point)
@@ -493,22 +485,6 @@ TargetRef translate_from_rune(ValRef val, RuneEnv* env, TargetMap* map, RegionAl
     Bridge bstring = {.type = BString};
     Bridge bstring_list = {.type = BList, .element = &bstring};
 
-    BridgeVariant string_opt_variants[] = {
-        {.name = string_to_name(mv_string("none")),
-         .len = 0,},
-        {.name = string_to_name(mv_string("some")),
-         .len = 1,
-         .types = &bstring,}
-    };
-    Bridge bstring_opt = {
-        .type = BData,
-        .data = {
-            .len = sizeof(string_opt_variants) / sizeof(BridgeVariant),
-            .variants = string_opt_variants,
-        },
-    };
-
-
     Bridge btarget = {
         .type = BCustom,
         .custom.c_size = sizeof(TargetRef),
@@ -524,7 +500,7 @@ TargetRef translate_from_rune(ValRef val, RuneEnv* env, TargetMap* map, RegionAl
         {.name = string_to_name(mv_string("depends-on")),
          .val = btarget_list},
         {.name = string_to_name(mv_string("file")),
-         .val = bstring_opt,},
+         .val = bstring,},
         {.name = string_to_name(mv_string("submodules")),
          .val = bstring_list,},
     };

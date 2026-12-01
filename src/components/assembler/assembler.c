@@ -1077,13 +1077,13 @@ void build_binary_opcode_tables() {
     // ------------------
 
     {   // Move. Source - Intel Manual Vol 2. 769
-            static uint64_t sup = R64_Imm64 | RM64_Imm32 | RM64_R64 | R64_RM64 |
-                            RM32_Imm32 | RM32_R32 | R32_RM32 | RM16_R16 | R16_RM16 | RM8_R8 | RM8_R8_x86 |
-                                                        R8_RM8 | R8_RM8_x86 | RM32_Imm32 | RM16_Imm16 | R8_Imm8 | RM8_Imm8;
-                static BinOpBytes ops[16];
+        static uint64_t sup = R64_Imm64 | RM64_Imm32 | RM64_R64 | R64_RM64 |
+            RM64_Imm8 | RM32_Imm8 | RM32_Imm32 | RM32_R32 | R32_RM32 | RM16_R16 | R16_RM16 | RM8_R8 | RM8_R8_x86 |
+            R8_RM8 | R8_RM8_x86 | RM32_Imm32 | RM16_Imm16 | R8_Imm8 | RM8_Imm8;
+            static BinOpBytes ops[18];
         add_op(0xB8, R64_Imm64, sup, ops);
         add_op_ext(0xC7, 0x0, RM64_Imm32, sup, ops);
-        add_op_ext(0xC7, 0x0, RM64_Imm32, sup, ops);
+        add_op_ext(0xC7, 0x0, RM64_Imm8, sup, ops);
 
         add_op(0x89, RM64_R64, sup, ops);
         add_op(0x8B, R64_RM64, sup, ops);
@@ -1098,6 +1098,7 @@ void build_binary_opcode_tables() {
         add_op(0x8A, R8_RM8_x86, sup, ops);
 
         add_op_ext(0xC7, 0x0, RM32_Imm32, sup, ops);
+        add_op_ext(0xC7, 0x0, RM32_Imm8, sup, ops);
         add_op_ext(0xC7, 0x0, RM16_Imm16, sup, ops);
         add_op_ext(0xC6, 0x0, R8_Imm8, sup, ops);
         add_op_ext(0xC6, 0x0, RM8_Imm8, sup, ops);
@@ -1455,6 +1456,13 @@ static AsmResult build_binary_op_internal(BinaryOp op, Location dest, Location s
         throw_error(point, mv_cat_doc(nodes, err_allocator));
     }
 
+    bool sign_extend_mov_imm8 = op == Mov && src.type == Dest_Immediate &&
+                                src.sz == sz_8 &&
+                                (dest.sz == sz_32 || dest.sz == sz_64);
+    if (sign_extend_mov_imm8) {
+        be.num_immediate_bytes = 4;
+    }
+
     BinaryOpTable op_table = binary_opcode_tables[op];
     if (op_table.has_trailing_imm8 != has_trailing_imm8) {
         throw_error(point, mv_cstr_doc("Incorrect builder for binary operation immediate form", err_allocator));
@@ -1689,10 +1697,16 @@ static AsmResult build_binary_op_internal(BinaryOp op, Location dest, Location s
     for (uint8_t i = 0; i < num_disp_bytes; i++)
         push_u8(disp_bytes[i], &assembler->instructions);
 
-    if (be.num_immediate_bytes != 0)
+    if (sign_extend_mov_imm8) {
         out.backlink = instructions->len;
-    for (uint8_t i = 0; i < be.num_immediate_bytes; i++)
-        push_u8(src.immediate_bytes[i], &assembler->instructions);
+        uint32_t immediate = (uint32_t)(int32_t)src.immediate_8;
+        for (uint8_t i = 0; i < 4; i++)
+            push_u8((uint8_t)(immediate >> (i * 8)), instructions);
+    } else if (be.num_immediate_bytes != 0) {
+        out.backlink = instructions->len;
+        for (uint8_t i = 0; i < be.num_immediate_bytes; i++)
+            push_u8(src.immediate_bytes[i], &assembler->instructions);
+    }
 
     if (op_table.has_trailing_imm8) {
         out.backlink = instructions->len;
