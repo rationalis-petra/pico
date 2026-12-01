@@ -9,7 +9,7 @@
 #include "platform/memory/std_allocator.h"
 #include "platform/memory/arena.h"
 #include "platform/environment.h"
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 
 #include "install.h"
 

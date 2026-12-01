@@ -1,5 +1,5 @@
 #include "platform/signals.h"
-#include "platform/network/network.h"
+#include "platform/network.h"
 #include "platform/memory/std_allocator.h"
 
 #include "components/pretty/string_printer.h"

@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "platform/machine_info.h"
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 #include "platform/memory/std_allocator.h"
 #include "platform/signals.h"
 

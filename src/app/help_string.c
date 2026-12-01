@@ -1,4 +1,4 @@
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "app/help_string.h"
 

@@ -10,7 +10,7 @@
 #include "platform/machine_info.h"
 #include "platform/memory/executable.h"
 #include "platform/memory/arena.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "data/stream.h"
 #include "components/pretty/string_printer.h"

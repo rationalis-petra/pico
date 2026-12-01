@@ -1,5 +1,5 @@
 #include "platform/signals.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "components/pretty/string_printer.h"
 

@@ -1,3 +1,6 @@
+#include "platform/machine_info.h"
+#if OS_FAMILY == UNIX
+
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -17,9 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "platform/signals.h"
 #include "platform/memory/allocator.h"
-#include "platform/network/network.h"
+#include "platform/signals.h"
+#include "platform/network.h"
 
 #define MAX_SOCKETS 65536u
 #define MAX_RINGS   1024u
@@ -1448,3 +1451,5 @@ CountResult completion_ring_wait(
     pthread_mutex_unlock(&r->lock);
     return (CountResult){.sort = Ok, .count = produced};
 }
+
+#endif

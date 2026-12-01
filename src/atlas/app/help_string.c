@@ -1,4 +1,4 @@
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "atlas/app/help_string.h"
 

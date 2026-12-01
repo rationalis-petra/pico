@@ -1,5 +1,5 @@
 #include "platform/signals.h"
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 
 #include "components/pretty/string_printer.h"
 

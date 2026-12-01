@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "platform/memory/executable.h"
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 #include "platform/process.h"
 #include "platform/signals.h"
 

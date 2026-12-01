@@ -2,7 +2,7 @@
 #include "data/stream.h"
 
 #include "platform/memory/std_allocator.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 #include "platform/window/window.h"
 #include "platform/hedron/hedron.h"
 

@@ -1,7 +1,7 @@
 #include "data/float.h"
 
 #include "platform/signals.h"
-#include "platform/time/time.h"
+#include "platform/time.h"
 
 #include "components/pretty/string_printer.h"
 

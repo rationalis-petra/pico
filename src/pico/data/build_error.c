@@ -1,4 +1,4 @@
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "components/pretty/document.h"
 #include "components/pretty/stream_printer.h"

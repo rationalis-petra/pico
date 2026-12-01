@@ -1,6 +1,6 @@
 #include "data/stream.h"
 #include "data/stringify.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 #include "platform/signals.h"
 
 #include "components/pretty/document.h"

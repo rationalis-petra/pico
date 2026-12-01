@@ -2,7 +2,7 @@
 #include "platform/signals.h"
 #include "platform/memory/std_allocator.h"
 #include "platform/memory/region.h"
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 
 #include "components/pretty/stream_printer.h"
 

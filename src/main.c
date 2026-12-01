@@ -3,7 +3,7 @@
 
 #include "platform/memory/std_allocator.h"
 #include "platform/memory/executable.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "components/assembler/assembler.h"
 #include "pico/codegen/codegen.h"
