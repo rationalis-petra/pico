@@ -1,7 +1,7 @@
 #include "platform/machine_info.h"
 #if OS_FAMILY == UNIX
 
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 #include "platform/signals.h"
 
 #include "pico/build/build.h"

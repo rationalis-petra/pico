@@ -39,6 +39,6 @@ void add_result_module(Target target, Module *data, RegionAllocator* region) {
         panic(doc_to_str(point.error_message, 120, &ra));
     }
 
-    const char* str_type = "(def Result Named Result Family [Value Error] Enum [:ok Value] [:error Error])";
+    const char* str_type = "(def Result Named Result Family [Value Error] Enum 8 [:ok Value] [:error Error])";
     compile_toplevel(str_type, module, target, &point, &pi_point, region);
 }

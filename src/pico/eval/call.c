@@ -92,15 +92,14 @@ void* pico_run_expr(Target target, size_t rsize, Allocator* a, ErrorPoint* point
 
 void call_unit_fn(void *function, Allocator *a) {
     void* dvars = get_dynamic_memory();
-    void* dynamic_memory = mem_alloc(4096, a);
-    void* vstack_memory = mem_alloc(4096, a);
-    void* vstack_memory_ptr = vstack_memory + 4096; 
+    void* dynamic_memory = mem_alloc(8192, a);
+    void* vstack_memory = mem_alloc(8192, a);
+    void* vstack_memory_ptr = vstack_memory + 8192; // THIS BAD BOI 
 
     // TODO: swap so this is backend independent (use foreign_adapters to call) 
 #if ARCH == AMD64
     int64_t out;
-    __asm__ __volatile__(
-                         // save nonvolatile registers
+    __asm__ __volatile__(// save nonvolatile registers
                          "push %%rbp       \n" // Nonvolatile on System V + Win64
                          "push %%rbx       \n" // Nonvolatile on System V + Win64
                          "push %%rdi       \n" // Nonvolatile on Win 64

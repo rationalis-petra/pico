@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "platform/filesystem/filesystem.h"
+#include "platform/filesystem.h"
 #include "platform/signals.h"
 #include "data/stream.h"
 

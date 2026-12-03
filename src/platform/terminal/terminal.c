@@ -1,4 +1,4 @@
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 #include "platform/signals.h"
 #include "platform/machine_info.h"
 

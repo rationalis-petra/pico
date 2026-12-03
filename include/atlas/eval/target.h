@@ -23,9 +23,9 @@ typedef enum {
 } TargetType;
 
 typedef struct {
-    NameOption name;
+    //NameOption name;
     String path;
-    StringOption filename;
+    String filename;
     NameOption entrypoint;
     DependencyArray target_dependencies;
     StringSlice file_dependencies;

@@ -233,10 +233,10 @@ void type_check_i(SynRef ref, PiType* type, Range tysrc, TypeEnv* env, TypeCheck
                 PiType* aty = eval_type(*(SynRef*)cell.val, env, ctx);
                 UnifyResult out = unify(ann, aty, uctx);
                 UnifyReason reason = {
-                  .type = URCheck,
-                  .check.range= get_range(*(SynRef*)cell.val, ctx.tape).term,
-                  .check.expected = ann,
-                  .check.actual = aty,
+                                    .type = URCheck,
+                                    .check.range= get_range(*(SynRef*)cell.val, ctx.tape).term,
+                                    .check.expected = ann,
+                                    .check.actual = aty,
                 };
                 check_result_out(out, get_range(ref, ctx.tape).term, reason, ctx.a, ctx.point);
             } else {
@@ -1644,25 +1644,35 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     }
     case SName: {
-      AddrPiList* args = NULL;
-      if (untyped.name.args.len > 0) {
-        args = call_alloc(sizeof(AddrPiList), ctx.pia);
-        *args = mk_addr_list(untyped.name.args.len - 1, ctx.pia);
-        for (size_t i = 0; i < untyped.name.args.len; i++) {
-          push_addr(eval_type(untyped.name.args.data[i], env, ctx), args);
-        }
-      }
-      type_infer_i(untyped.name.body, env, ctx);
+        SynRef type_ref = new_syntax(ctx.tape);
+        set_syntax(type_ref, (Syntax) {
+                .type = SVariable,
+                .variable = untyped.name.name,
+            }, ctx.tape);
 
-      PiType* named = mem_alloc(sizeof(PiType), a);
-      *named = (PiType) {
-        .sort = TNamed,
-        .named.name = untyped.name.name,
-        .named.type = get_type(untyped.name.body, ctx.tape),
-        .named.args = args,
-      };
-      set_type(ref, named, ctx.tape);; 
-      break;
+        if (untyped.name.args.len > 0) {
+            SynRef application_ref = new_syntax(ctx.tape);
+            set_syntax(application_ref, (Syntax) {
+                    .type = SApplication,
+                    .application = {
+                        .function = type_ref,
+                        .args = untyped.name.args,
+                    },
+                }, ctx.tape);
+            type_ref = application_ref;
+        }
+
+        PiType* named_type = eval_type(type_ref, env, ctx);
+        if (named_type->sort != TNamed) {
+            type_error_named_must_have_type(ref, ctx);
+        }
+
+        type_infer_i(untyped.name.body, env, ctx);
+        Range type_range = get_range(type_ref, ctx.tape).term;
+        type_check_i(untyped.name.body, named_type->named.type, type_range, env, ctx);
+
+        set_type(ref, named_type, ctx.tape);;
+        break;
     }
     case SUnName: {
         type_infer_i(untyped.unname, env, ctx);
@@ -2158,33 +2168,34 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     }
     case SDescribe: {
-        TypeEntry entry = type_env_lookup(untyped.to_describe.data[0], env);
-        //EnvEntry entry = env_lookup(syn.to_describe.data[0], base);
-        for (size_t i = 1; i < untyped.to_describe.len; i++) {
+        if (untyped.to_describe.is_path) {
+            TypeEntry entry = type_env_lookup(untyped.to_describe.path.data[0], env);
+            for (size_t i = 1; i < untyped.to_describe.path.len; i++) {
+                if (entry.type == TENotFound) {
+                    err.message = mv_cstr_doc("Unknown symbol in path to describe.", a);
+                    throw_pi_error(point, err);
+                }
+
+                if (entry.is_module) {
+                    // TODO: ensure did == 0 (or make non-symbol)
+                    ModuleEntry* mentry = get_def_external(untyped.to_describe.path.data[i].name, entry.module);
+                    if (mentry) {
+                        entry.is_module = mentry->is_module;
+                        entry.module = mentry->value;
+                        entry.ptype = &mentry->type;
+                    } else {
+                        err.message = mv_cstr_doc("Unknown symbol in path to describe.", a);
+                        throw_pi_error(point, err);
+                    }
+                } else {
+                    err.message = mv_cstr_doc("Expected module when describing.", a);
+                    throw_pi_error(point, err);
+                }
+            }
             if (entry.type == TENotFound) {
                 err.message = mv_cstr_doc("Unknown symbol in path to describe.", a);
                 throw_pi_error(point, err);
             }
-
-            if (entry.is_module) {
-                // TODO: ensure did == 0 (or make non-symbol)
-                ModuleEntry* mentry = get_def_external(untyped.to_describe.data[i].name, entry.module);
-                if (mentry) {
-                    entry.is_module = mentry->is_module;
-                    entry.module = mentry->value;
-                    entry.ptype = &mentry->type;
-                } else {
-                    err.message = mv_cstr_doc("Unknown symbol in path to describe.", a);
-                    throw_pi_error(point, err);
-                }
-            } else {
-                err.message = mv_cstr_doc("Expected module when describing.", a);
-                throw_pi_error(point, err);
-            }
-        }
-        if (entry.type == TENotFound) {
-            err.message = mv_cstr_doc("Unknown symbol in path to describe.", a);
-            throw_pi_error(point, err);
         }
         set_type(ref, mk_string_type(ctx.pia), ctx.tape);;
         break;
@@ -2220,6 +2231,41 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
     if (get_type(ref, ctx.tape) == NULL) {
         panic(mv_string("Internal Error: typecheck failed to infer type."));
     }
+}
+
+static SynRef synthesize_local_instance(LocalInstance local, TypeEnv* env, TypeCheckContext ctx) {
+    SynRef new_impl = new_syntax(ctx.tape);
+    PiType* current_type = local.head_type;
+    set_syntax(new_impl,
+               (Syntax){
+                   .type = SVariable,
+                   .variable = local.path.data[0],
+               },
+               ctx.tape);
+    set_type(new_impl, current_type, ctx.tape);
+    for (size_t i = 1; i < local.path.len; i++) {
+        // If the path has len 1, then nothing changes.
+        // Otherwise, we will start adding projections here.
+        Symbol var = local.path.data[i];
+        TraitInstance instance = current_type->instance;
+        for (size_t i = 0; i < instance.implicit_fields.len; i++) {
+            if (symbol_eq(var, instance.implicit_fields.data[i].key)) {
+                current_type = instance.implicit_fields.data[i].val;
+            }
+        }
+
+        SynRef old_impl = new_impl;
+        new_impl = new_syntax(ctx.tape);
+        set_syntax(new_impl,
+                   (Syntax){
+                       .type = SProjector,
+                       .projector.val = old_impl,
+                       .projector.field = var,
+                   },
+                   ctx.tape);
+        set_type(new_impl, current_type, ctx.tape);
+    }
+    return new_impl;
 }
 
 // Post Unify: perform actions which require types to be resolved,
@@ -2302,37 +2348,7 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
                 InstanceEntry e = type_instance_lookup(arg_ty->instance.instance_of, arg_ty->instance.args, env);
                 switch (e.type) {
                 case IELocal: {
-                    SynRef new_impl = new_syntax(ctx.tape);
-                    PiType* current_type = e.local.head_type;
-                    set_syntax(new_impl,
-                               (Syntax){
-                                   .type = SVariable,
-                                   .variable = e.local.path.data[0],
-                               },
-                               ctx.tape);
-                    set_type(new_impl, current_type, ctx.tape);
-                    for (size_t i = 1; i < e.local.path.len; i++) {
-                        // If the path has len 1, then nothing changes.
-                        // Otherwise, we will start adding projections here.
-                        Symbol var = e.local.path.data[i];
-                        TraitInstance instance = current_type->instance;
-                        for (size_t i = 0; i < instance.implicit_fields.len; i++) {
-                            if (symbol_eq(var, instance.implicit_fields.data[i].key)) {
-                                current_type = instance.implicit_fields.data[i].val;
-                            }
-                        }
-
-                        SynRef old_impl = new_impl;
-                        new_impl = new_syntax(ctx.tape);
-                        set_syntax(new_impl,
-                                   (Syntax){
-                                       .type = SProjector,
-                                       .projector.val = old_impl,
-                                       .projector.field = var,
-                                   },
-                                   ctx.tape);
-                        set_type(new_impl, current_type, ctx.tape);
-                    }
+                    SynRef new_impl = synthesize_local_instance(e.local, env, ctx);
                     push_syn(new_impl, &syn.application.implicits);
                     set_syntax(ref, syn, ctx.tape);
                     break;
@@ -2398,44 +2414,14 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
 
             InstanceEntry e = type_instance_lookup(arg_ty->instance.instance_of, arg_ty->instance.args, env);
             switch (e.type) {
-                case IELocal: {
-                    SynRef new_impl = new_syntax(ctx.tape);
-                    PiType* current_type = e.local.head_type;
-                    set_syntax(new_impl,
-                               (Syntax){
-                                   .type = SVariable,
-                                   .variable = e.local.path.data[0],
-                               },
-                               ctx.tape);
-                    set_type(new_impl, current_type, ctx.tape);
-                    for (size_t i = 1; i < e.local.path.len; i++) {
-                        // If the path has len 1, then nothing changes.
-                        // Otherwise, we will start adding projections here.
-                        Symbol var = e.local.path.data[i];
-                        TraitInstance instance = current_type->instance;
-                        for (size_t j = 0; j < instance.implicit_fields.len; j++) {
-                            if (symbol_eq(var, instance.implicit_fields.data[j].key)) {
-                                current_type = instance.implicit_fields.data[j].val;
-                            }
-                        }
-
-                        SynRef old_impl = new_impl;
-                        new_impl = new_syntax(ctx.tape);
-                        set_syntax(new_impl,
-                                   (Syntax){
-                                       .type = SProjector,
-                                       .projector.val = old_impl,
-                                       .projector.field = var,
-                                   },
-                                   ctx.tape);
-                        set_type(new_impl, current_type, ctx.tape);
-                    }
-                    push_syn(new_impl, &syn.all_application.implicits);
-                    set_syntax(ref, syn, ctx.tape);
-                    break;
-                }
+            case IELocal: {
+                SynRef new_impl = synthesize_local_instance(e.local, env, ctx);
+                push_syn(new_impl, &syn.all_application.implicits);
+                set_syntax(ref, syn, ctx.tape);
+                break;
+            }
             case IEAbsSymbol: {
-                SynRef new_impl = new_syntax(ctx.tape);//mem_alloc(sizeof(Syntax), ctx.a);
+                SynRef new_impl = new_syntax(ctx.tape);
                 set_syntax(new_impl,
                            (Syntax) {
                                .type = SAbsVariable,
@@ -2447,10 +2433,10 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
                 set_syntax(ref, syn, ctx.tape);
                 break;
             }
-                case IENotFound:
-                    type_error_instance_not_found(ref, arg_ty, ctx);
-                case IEAmbiguous:
-                    type_error_ambiguous_instance(ref, arg_ty, e.ambiguous_sources, ctx);
+            case IENotFound:
+                type_error_instance_not_found(ref, arg_ty, ctx);
+            case IEAmbiguous:
+                type_error_ambiguous_instance(ref, arg_ty, e.ambiguous_sources, ctx);
             default:
                 panic(mv_string("Invalid instance entry type!"));
             }
@@ -2678,6 +2664,13 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
             }
             InstanceEntry e = type_instance_lookup(field_ty->instance.instance_of, field_ty->instance.args, env);
             switch (e.type) {
+            case IELocal: {
+                SynRef new_impl = synthesize_local_instance(e.local, env, ctx);
+                set_type(new_impl, field_ty, ctx.tape);
+                sym_syn_insert(field_name, new_impl, &syn.instance.implicit_fields);
+                set_syntax(ref, syn, ctx.tape);
+                break;
+            }
             case IEAbsSymbol: {
                 SynRef new_impl = new_syntax(ctx.tape);
                 set_syntax(new_impl,
@@ -3060,6 +3053,10 @@ void squash_types(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
             }
         }
 
+        for (size_t i = 0; i < typed.instance.implicit_fields.len; i++) {
+            SynRef syn = typed.instance.implicit_fields.data[i].val;
+            squash_types(syn, env, ctx);
+        }
         for (size_t i = 0; i < typed.instance.fields.len; i++) {
             SynRef syn = typed.instance.fields.data[i].val;
             squash_types(syn, env, ctx);
@@ -3109,7 +3106,7 @@ void squash_types(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         for (size_t i = 0; i < typed.labels.terms.len; i++) {
             SynLabelBranch* branch = typed.labels.terms.data[i].val;
             for (size_t j = 0; j < branch->args.len; j++) {
-                PiType* type = branch->args.data[i].val;
+                PiType* type = branch->args.data[j].val;
                 squash_type(type, uctx);
             }
             squash_types(branch->body, env, ctx);

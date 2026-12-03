@@ -12,9 +12,9 @@ void add_pointer_module(Target target, Module *data, RegionAllocator* region) {
         .clauses = mk_import_clause_array(3, &ra),
     };
     add_import_all(&imports.clauses, &ra, 2, "lang", "relic");
+    add_import_all(&imports.clauses, &ra, 1, "num");
     add_import_all(&imports.clauses, &ra, 2, "core", "prim");
     add_import_all(&imports.clauses, &ra, 2, "abs", "lifetime");
-    add_import_all(&imports.clauses, &ra, 1, "num");
     add_import_all(&imports.clauses, &ra, 1, "platform");
 
     ReExports re_exports = (ReExports) {

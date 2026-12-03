@@ -34,6 +34,11 @@ void run_pico_stdlib_core_kernel_tests(TestLog *log, Module* module, Environment
         TEST_EQ("(widen U64 (is (Struct [.x U32] [.y U32] [.z U32]) (struct [.x 678] [.y 567] [.z 456])).y)");
     }
 
+    if (test_start(log, mv_string("widnen-unsigned->signed"))) {
+        int64_t expected = 71298;
+        TEST_EQ("(widen I64 (is U32 71298))");
+    }
+
     /*
     if (test_start(log, mv_string("widen-f32->f64"))) {
         float64_t expected = 1.0;
@@ -136,6 +141,38 @@ void run_pico_stdlib_core_kernel_tests(TestLog *log, Module* module, Environment
                 "    (go-to loop (+ x 1)))]\n"
                 "  [exit :unit])\n");
     }
+
+    if (test_start(log, mv_string("labels-goto-restores-polymorphic-stack"))) {
+        RUN("(def StackStressPixel Struct [.r U8] [.g U8] [.b U8] [.a U8])");
+        RUN("(def stack-stress-copy-to all [A] proc [(dest (Slice A)) (src (Slice A))] seq\n"
+            "  [let! copy-len (min dest.len src.len)]\n"
+            "  (loop [for i from 0 below copy-len]\n"
+            "    [let! val (slice.elt i src)]\n"
+            "    [let! dest-address (address.num-to-address (+ (* i (size-of A)) (address.address-to-num dest.addr)))]\n"
+            "    (address.store dest-address val))\n"
+            "  :unit)");
+        uint8_t expected = 173;
+        TEST_EQ("(seq [let! src (slice.new {StackStressPixel} 2052)]\n"
+                "  [let! dest (slice.new {StackStressPixel} 2052)]\n"
+                "  (slice.eset 2051 (struct StackStressPixel [.r 173] [.g 91] [.b 42] [.a 255]) src)\n"
+                "  (stack-stress-copy-to dest src)\n"
+                "  [let! result (slice.elt 2051 dest)]\n"
+                "  [let! channel result.r]\n"
+                "  (slice.de-init dest)\n"
+                "  (slice.de-init src)\n"
+                "  channel)");
+    }
+
+    /* TODO: implement me!
+    if (test_start(log, mv_string("labels-goto-preserves-polymorphic-argument"))) {
+        RUN("(def labels-dynamic-arg all [A] proc [(val A)]\n"
+            "  (labels (go-to again val 0)\n"
+            "    [again [x n] (if (< n 1) (go-to exit x) x)]\n"
+            "    [exit [x] x]))");
+        uint64_t expected = 456;
+        TEST_EQ("(labels-dynamic-arg {U64} 456)");
+    }
+    */
 
     if (test_start(log, mv_string("nested-labels"))) {
         int64_t expected = 4;
@@ -587,6 +624,20 @@ void run_pico_stdlib_core_kernel_tests(TestLog *log, Module* module, Environment
         IPr expected = {.x = 25, .y = -5};
         *start = expected;
         TEST_EQ("(let [addr alloc 16] (prim.address.load {(Struct [.x I64] [.y I64])} addr))");
+    }
+
+    if (test_start(log, mv_string("test-load-tile-u8"))) {
+        SETUP_MEM(uint8_t);
+        Allocator sta = mk_static_allocator(mem, 128);
+        PiAllocator psta = convert_to_pallocator(&sta);
+        start[0] = 1;
+        start[1] = 2;
+        start[2] = 3;
+        start[3] = 4;
+
+        set_std_current_allocator(psta);
+        uint8_t expected[] = {1, 2, 3, 4};
+        TEST_EQ("(let [addr alloc 4] (prim.address.load {(Tile [4] U8)} addr))");
     }
 
     if (test_start(log, mv_string("test-store-i8"))) {

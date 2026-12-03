@@ -2,13 +2,15 @@
 
 #include "platform/signals.h"
 #include "platform/machine_info.h"
+#include "data/stringify.h"
 
 #include "components/pretty/string_printer.h"
 
 #include "pico/codegen/backend-direct/internal.h"
+#include "pico/stdlib/platform/submodules.h"
 #include "pico/stdlib/core/prim/submodules.h"
 
-PiType build_store_fn_ty(PiAllocator* pia) {
+static PiType build_store_fn_ty(PiAllocator* pia) {
     PiType* proc_ty  = mk_proc_type(pia, 2, mk_prim_type(pia, Address), mk_var_type(pia, "A"), mk_prim_type(pia, Unit));
 
     SymAddrPiAMap types = mk_sym_addr_piamap(1, pia);
@@ -17,7 +19,7 @@ PiType build_store_fn_ty(PiAllocator* pia) {
     return (PiType) {.sort = TAll, .binder.vars = types, .binder.body = proc_ty};
 }
 
-void build_store_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
+static void build_store_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     /**
      * The usual calling convention for polymorphic functions is assumed, hence
      * stack has the form:
@@ -65,7 +67,7 @@ void build_store_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     build_nullary_op(Ret, ass, a, point);
 }
 
-PiType build_load_fn_ty(PiAllocator* pia) {
+static PiType build_load_fn_ty(PiAllocator* pia) {
     PiType* proc_ty = mk_proc_type(pia, 1, mk_prim_type(pia, Address), mk_var_type(pia, "A"));
 
     SymAddrPiAMap types = mk_sym_addr_piamap(1, pia);
@@ -74,13 +76,13 @@ PiType build_load_fn_ty(PiAllocator* pia) {
     return (PiType) {.sort = TAll, .binder.vars = types, .binder.body = proc_ty};
 }
 
-void relic_memcpy(char *dest, char *src, size_t size) {
+static void relic_memcpy(char *dest, char *src, size_t size) {
     for (size_t i = 0; i < size; i++) {
         dest[i] = src[i];
     }
 }
 
-void build_load_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
+static void build_load_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     /** 
      * The usual calling convention for polymorphic functions is assumed, hence
      * stack has the form:
@@ -133,12 +135,28 @@ void build_load_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     build_nullary_op(Ret, ass, a, point);
 }
 
-void build_nop_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
+static String relic_address_to_string(void* i8) {
+    PiAllocator pia = get_std_current_allocator();
+    Allocator a = convert_to_callocator(&pia);
+    return string_ptr(i8, &a);
+}
+
+static void build_nop_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     build_nullary_op(Ret, ass, a, point);
+}
+
+static void build_to_string_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+    CType argty = mk_voidptr_ctype(pia);
+    void* cfn = relic_address_to_string;
+
+    CType c_type = mk_fn_ctype(pia, 1, "num", argty, mk_string_ctype(pia));
+
+    convert_c_fn(cfn, &c_type, type, ass, a, point); 
 }
 
 void add_prim_address_module(Assembler* ass, Module* prim, RegionAllocator* region) {
     Allocator ra = ra_to_gpa(region);
+
     Imports imports = (Imports) {
         .clauses = mk_import_clause_array(0, &ra),
     };
@@ -213,6 +231,14 @@ void add_prim_address_module(Assembler* ass, Module* prim, RegionAllocator* regi
     typep = mk_proc_type(&pia, 1, mk_prim_type(&pia, UInt_64), mk_prim_type(&pia, Address));
     build_nop_fn(ass, &ra, &point);
     name = string_to_name(mv_string("num-to-address"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
+    typep = mk_proc_type(&pia, 1, mk_prim_type(&pia, Address), mk_string_type(&pia));
+    build_to_string_fn(typep, ass, &pia, &ra, &point);
+    name = string_to_name(mv_string("to-string"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);

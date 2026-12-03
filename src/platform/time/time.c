@@ -1,4 +1,4 @@
-#include "platform/time/time.h"
+#include "platform/time.h"
 #include "platform/machine_info.h"
 
 double time_to_double(PerfTime time, TimeUnit unit) {

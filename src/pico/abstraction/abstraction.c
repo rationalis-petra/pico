@@ -2700,16 +2700,19 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
         }
 
         SynRef abs = abstract_expr_i(raw.branch.nodes.data[1], ctx);
+        Syntax sabs = get_syntax(abs, ctx.tape);
         SymbolArray* path = try_get_path(abs, ctx);
 
-        if (!path) {
+        if (!path && sabs.type != SAbsVariable) {
             err.range = raw.branch.nodes.data[1].range;
-            err.message = mk_cstr_doc("describe expects argument to be a path!", a);
+            err.message = mk_cstr_doc("Describe expects argument to be a path/abs variable!", a);
             throw_pi_error(ctx.point, err);
         }
         Syntax syn = {
             .type = SDescribe,
-            .to_describe = *path,
+            .to_describe = path
+              ? (SynDescribe){.is_path = true, .path = *path}
+              : (SynDescribe){.is_path = false, .abvar = sabs.abvar},
         };
         SynRef res = new_syntax(ctx.tape);
         set_syntax(res, syn , ctx.tape);
@@ -3736,6 +3739,7 @@ SynRef resolve_module_projector(Range range, SynRef source, RawTree* msym, Abstr
                     .abvar.value = is_sort_or_kind(e->type) ? &e->value : e->value,
                     .abvar.type = &e->type,
                     .abvar.symbol = msym->atom.symbol,
+                    .abvar.source = m,
                 };
                 SynRef res = new_syntax(ctx.tape);
                 set_syntax(res, syn , ctx.tape);

@@ -25,6 +25,9 @@ void add_num_module(Assembler* ass, Target target, Package* base, RegionAllocato
 
     RegionAllocator* subregion = make_subregion(region);
     add_bool_module(ass, target, module, subregion);
+    reset_subregion(subregion);
+    add_address_module(ass, target, module, subregion);
+    reset_subregion(subregion);
 
     add_integral_module(sz_8, false, ass, target, module, subregion);
     reset_subregion(subregion);

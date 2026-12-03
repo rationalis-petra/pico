@@ -3,7 +3,7 @@
 
 #include "platform/memory/std_allocator.h"
 #include "platform/memory/executable.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "components/assembler/assembler.h"
 #include "pico/codegen/codegen.h"
@@ -19,7 +19,7 @@
 #include "app/help_string.h"
 #include "app/repl.h"
 
-static const char* version = "0.2.9";
+static const char* version = "0.2.10";
 
 int main(int argc, char** argv) {
   // Setup

@@ -1,7 +1,7 @@
 #include "data/string.h"
 #include "data/stream.h"
 
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "components/assembler/assembler.h"
 #include "components/pretty/stream_printer.h"

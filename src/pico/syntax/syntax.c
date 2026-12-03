@@ -311,6 +311,7 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
     case SAbsVariable: {
         PtrArray nodes = mk_ptr_array(4, a);
         push_ptr(mk_str_doc(mv_string("#abv"), a), &nodes);
+
         // TODO (BUG LOGIC): replace with pretty_size.
         push_ptr(mk_str_doc(symbol_to_string(syntax.abvar.symbol, a), a), &nodes);
         push_ptr(pretty_u64(syntax.abvar.index, a), &nodes);
@@ -1306,13 +1307,23 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
     case SDescribe: {
         PtrArray nodes = mk_ptr_array(4, a);
         push_ptr(mk_str_doc(mv_string("describe"), a), &nodes);
-        PtrArray path_nodes = mk_ptr_array(syntax.to_describe.len, a);
-        for (size_t i = 0; i < syntax.to_describe.len; i++) {
-            push_ptr(mk_str_doc(symbol_to_string(syntax.to_describe.data[i], a), a), &path_nodes);
-            if (i + 1 != syntax.to_describe.len)
-                push_ptr(mk_str_doc(mv_string("."), a), &path_nodes);
+        if (syntax.to_describe.is_path) {
+            PtrArray path_nodes = mk_ptr_array(syntax.to_describe.path.len, a);
+            for (size_t i = 0; i < syntax.to_describe.path.len; i++) {
+                push_ptr(mk_str_doc(symbol_to_string(syntax.to_describe.path.data[i], a), a), &path_nodes);
+                if (i + 1 != syntax.to_describe.path.len)
+                    push_ptr(mk_str_doc(mv_string("."), a), &path_nodes);
+            }
+            push_ptr(mv_cat_doc(path_nodes, a), &nodes);
+        } else {
+            PtrArray abv_dnoes = mk_ptr_array(4, a);
+            push_ptr(mk_str_doc(mv_string("#abv"), a), &abv_dnoes);
+            // TODO (BUG LOGIC): replace with pretty_size.
+            push_ptr(mk_str_doc(symbol_to_string(syntax.abvar.symbol, a), a), &abv_dnoes);
+            push_ptr(pretty_u64(syntax.abvar.index, a), &abv_dnoes);
+            push_ptr(pretty_ptr(syntax.abvar.value, a), &abv_dnoes);
+            push_ptr(mk_paren_doc("(", ")", mv_sep_doc(abv_dnoes, a), a), &nodes);
         }
-        push_ptr(mv_cat_doc(path_nodes, a), &nodes);
         out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
     }

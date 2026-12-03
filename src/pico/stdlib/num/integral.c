@@ -53,7 +53,7 @@ static void build_not_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     build_nullary_op(Ret, ass, a, point);
 }
 
-void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSize sz, Allocator* a, ErrorPoint* point) {
+static void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSize sz, Allocator* a, ErrorPoint* point) {
     build_unary_op(Pop, reg(RCX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RDI, sz_64), ass, a, point);
 
@@ -87,7 +87,7 @@ void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSi
     build_nullary_op(Ret, ass, a, point);
 }
 
-void build_comp_fn(Assembler* ass, UnaryOp op, LocationSize sz, Allocator* a, ErrorPoint* point) {
+static void build_comp_fn(Assembler* ass, UnaryOp op, LocationSize sz, Allocator* a, ErrorPoint* point) {
     build_unary_op(Pop, reg(RCX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RDX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RAX, sz_64), ass, a, point);
@@ -262,7 +262,7 @@ void add_integral_module(LocationSize sz, bool is_signed,
 
     PiErrorPoint pi_point;
     if (catch_error(pi_point)) {
-        panic(mv_string("pico error in pico/stdlib/abs/order.c"));
+        panic(mv_string("pico error in pico/stdlib/num/integral.c"));
     }
 
     String show_instance = string_ncat(&a, 5,
@@ -289,12 +289,28 @@ void add_integral_module(LocationSize sz, bool is_signed,
                 mv_string(")  [.< <] [.<= <=] [.> >] [.>= >=])"));
     compile_str_toplevel(ord_instance, module, target, &point, &pi_point, region);
 
+    String monoid_instance = string_ncat(&a, 5, 
+                mv_string("(def monoid-"),
+                name_lower,
+                mv_string(" instance (Monoid "),
+                name_upper,
+                mv_string(")  [.+ +] [.zero 0])"));
+    compile_str_toplevel(monoid_instance, module, target, &point, &pi_point, region);
+
+    String group_instance = string_ncat(&a, 5, 
+                mv_string("(def group-"),
+                name_lower,
+                mv_string(" instance (Group "),
+                name_upper,
+                mv_string(")  [.- -])"));
+    compile_str_toplevel(group_instance, module, target, &point, &pi_point, region);
+
     String ring_instance = string_ncat(&a, 5, 
                 mv_string("(def ring-"),
                 name_lower,
                 mv_string(" instance (Ring "),
                 name_upper,
-                mv_string(")  [.+ +] [.- -] [.* *] [.zero 0] [.one 1])"));
+                mv_string(") [.* *] [.one 1])"));
     compile_str_toplevel(ring_instance, module, target, &point, &pi_point, region);
 
     String num_instance = string_ncat(&a, 5, 

@@ -4,8 +4,8 @@
 #include <time.h>
 
 #include "platform/memory/allocator.h"
-#include "platform/time/time.h"
-#include "platform/terminal/terminal.h"
+#include "platform/time.h"
+#include "platform/terminal.h"
 
 #include "components/logging/structured_logging.h"
 

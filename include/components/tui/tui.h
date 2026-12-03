@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 #include "data/meta/array_header.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 /**
  * TUI Module

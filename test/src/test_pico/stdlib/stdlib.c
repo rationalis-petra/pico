@@ -140,6 +140,16 @@ void run_pico_stdlib_tests(TestLog* log, Target target, Allocator* a) {
         suite_end(log);
     }
 
+    if (suite_start(log, mv_string("platform"))) {
+        if (suite_start(log, mv_string("network"))) {
+            RegionAllocator* subregion = make_subregion(region);
+            run_pico_stdlib_platform_network_tests(log, module, env, target, subregion);
+            suite_end(log);
+            release_subregion(subregion);
+        }
+        suite_end(log);
+    }
+
     delete_region_allocator(region);
     if (suite_teardown(log)) {
         set_std_current_module(old_current);

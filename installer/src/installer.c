@@ -2,7 +2,7 @@
 #include "data/stream.h"
 
 #include "platform/machine_info.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 #include "platform/memory/std_allocator.h"
 
 #include "install.h"

@@ -1,5 +1,5 @@
 #include "platform/jump.h"
-#include "platform/terminal/terminal.h"
+#include "platform/terminal.h"
 
 #include "data/stream.h"
 #include "data/stringbuffer.h"
