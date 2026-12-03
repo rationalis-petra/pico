@@ -83,7 +83,7 @@ void add_float_module(PrimType prim, Assembler* ass, Target target, Module* num,
 
     PiErrorPoint pi_point;
     if (catch_error(pi_point)) {
-        panic(mv_string("pico error in pico/stdlib/abs/order.c"));
+        panic(mv_string("pico error in pico/stdlib/num/float.c"));
     }
 
 

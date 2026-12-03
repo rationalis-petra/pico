@@ -2956,8 +2956,8 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         //  6.2 Generate label expressions
         // 7. Backlink all labels.
         
-        /* build_unary_op(Push, reg(VSTACK_HEAD, sz_64), ass, a, point); */
-        /* data_stack_grow(env, ADDRESS_SIZE); */
+        build_unary_op(Push, reg(VSTACK_HEAD, sz_64), ass, a, point);
+        data_stack_grow(env, ADDRESS_SIZE);
 
         SymbolArray labels = mk_symbol_array(syn.labels.terms.len, a);
         for (size_t i = 0; i < syn.labels.terms.len; i++)  {
@@ -3017,6 +3017,26 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
 
         size_t label_end = get_pos(ass);
 
+        // We pushed the VSTACK_HEAD before running, so now we need to pop it &
+        // restore the VSTACK_HEAD, accounting for if the return/expression type
+        // of the labels expr is itself dynamic
+        if (is_variable_in(type, env)) {
+            generate_stack_size_of(RAX, type, env, ass, a, point);
+            build_binary_op(Mov, reg(R9, sz_64), rref8(RSP, 0, sz_64), ass, a, point);
+            build_binary_op(Mov, reg(VSTACK_HEAD, sz_64), rref32(RSP, out_size, sz_64), ass, a, point);
+            build_binary_op(Sub, reg(VSTACK_HEAD, sz_64), reg(RAX, sz_64), ass, a, point);
+            generate_poly_move(reg(VSTACK_HEAD, sz_64), reg(R9, sz_64), reg(RAX, sz_64), ass, a, point);
+            build_binary_op(Mov, rref8(RSP, 0, sz_64), reg(VSTACK_HEAD, sz_64), ass, a, point);
+        } else {
+            build_binary_op(Mov, reg(VSTACK_HEAD, sz_64), rref32(RSP, out_size, sz_64), ass, a, point);
+        }
+
+        generate_stack_move(ADDRESS_SIZE, 0, out_size, ass, a, point);
+        build_binary_op(Add, reg(RSP, sz_64), imm8(ADDRESS_SIZE), ass, a, point);
+        data_stack_shrink(env, ADDRESS_SIZE);
+
+        // Backlinking the jumps 
+        // ------------------------
         // Step 1: Set the start expression to jump to here
         {
             size_t backlink = start_jump;
@@ -3079,6 +3099,16 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         LabelEntry lble = label_env_lookup(syn.go_to.label, env);
         if (lble.type == Ok) {
             size_t delta = lble.stack_offset - arg_total;
+            SizeArray arg_offsets = mk_size_array(syn.go_to.args.len, a);
+            size_t arg_offset = arg_total;
+            for (size_t i = 0; i < syn.go_to.args.len; i++) {
+                PiType* arg_type = get_type(syn.go_to.args.data[i], ictx.tape);
+                arg_offset -= pi_stack_size_of(*arg_type);
+                push_size(arg_offset, &arg_offsets);
+            }
+
+            build_binary_op(Mov, reg(VSTACK_HEAD, sz_64), rref32(RSP, lble.stack_offset, sz_64), ass, a, point);
+
             generate_stack_move(delta, 0, arg_total, ass, a, point);
             if (delta != 0) {
                 // Adjust the stack so it has the same value that one would have

@@ -28,7 +28,6 @@ typedef struct EnvEntry {
     Module* source;
 } EnvEntry;
 
-
 typedef struct {
     NamePtrAMap* origins;
     U64NameAMap* rename;

@@ -53,7 +53,7 @@ static void build_not_fn(Assembler* ass, Allocator* a, ErrorPoint* point) {
     build_nullary_op(Ret, ass, a, point);
 }
 
-void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSize sz, Allocator* a, ErrorPoint* point) {
+static void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSize sz, Allocator* a, ErrorPoint* point) {
     build_unary_op(Pop, reg(RCX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RDI, sz_64), ass, a, point);
 
@@ -87,7 +87,7 @@ void build_special_binary_fn(Assembler* ass, UnaryOp op, Regname out, LocationSi
     build_nullary_op(Ret, ass, a, point);
 }
 
-void build_comp_fn(Assembler* ass, UnaryOp op, LocationSize sz, Allocator* a, ErrorPoint* point) {
+static void build_comp_fn(Assembler* ass, UnaryOp op, LocationSize sz, Allocator* a, ErrorPoint* point) {
     build_unary_op(Pop, reg(RCX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RDX, sz_64), ass, a, point);
     build_unary_op(Pop, reg(RAX, sz_64), ass, a, point);
@@ -262,7 +262,7 @@ void add_integral_module(LocationSize sz, bool is_signed,
 
     PiErrorPoint pi_point;
     if (catch_error(pi_point)) {
-        panic(mv_string("pico error in pico/stdlib/abs/order.c"));
+        panic(mv_string("pico error in pico/stdlib/num/integral.c"));
     }
 
     String show_instance = string_ncat(&a, 5,

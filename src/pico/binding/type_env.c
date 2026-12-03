@@ -260,8 +260,19 @@ InstanceEntry type_instance_lookup(uint64_t id, AddrPiList args, TypeEnv* env) {
             if (eql) {
                 push_inst_src(*src, &sources);
 
-                ModuleEntry* m_entry = get_def_external(src->src_sym, src->src);
+                // Note: We must use the get_def_external for modules that
+                // aren't the current module in order to successfully get
+                // re-exported instances. 
+                // We must use get_def_internal for the current module in case
+                // the instance is not exported.
+                ModuleEntry* m_entry = NULL;
+                if (src->src == env_module(env->env)) {
+                    m_entry = get_def_internal(src->src_sym, src->src);
+                } else {
+                    m_entry = get_def_external(src->src_sym, src->src);
+                }
                 if (!m_entry) panic(mv_string("Module entry is null!"));
+
 
                 if (m_entry->is_module) {
                     panic(mv_string("type_instance_lookup cannot yet handle modules"));
