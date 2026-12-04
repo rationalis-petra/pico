@@ -481,6 +481,107 @@ RawKey scancode_to_rawkey(uint32_t scancode) {
     case KEY_BACKSPACE:
         outkey = RKEY_BACKSPACE;
         break;
+
+    case KEY_KP1:
+        outkey = RKEY_KP1;
+        break;
+    case KEY_KP2:
+        outkey = RKEY_KP2;
+        break;
+    case KEY_KP3:
+        outkey = RKEY_KP3;
+        break;
+    case KEY_KP4:
+        outkey = RKEY_KP4;
+        break;
+    case KEY_KP5:
+        outkey = RKEY_KP5;
+        break;
+    case KEY_KP6:
+        outkey = RKEY_KP6;
+        break;
+    case KEY_KP7:
+        outkey = RKEY_KP7;
+        break;
+    case KEY_KP8:
+        outkey = RKEY_KP8;
+        break;
+    case KEY_KP9:
+        outkey = RKEY_KP9;
+        break;
+
+    case KEY_F1:
+        outkey = RKEY_F1;
+        break;
+    case KEY_F2:
+        outkey = RKEY_F2;
+        break;
+    case KEY_F3:
+        outkey = RKEY_F3;
+        break;
+    case KEY_F4:
+        outkey = RKEY_F4;
+        break;
+    case KEY_F5:
+        outkey = RKEY_F5;
+        break;
+    case KEY_F6:
+        outkey = RKEY_F6;
+        break;
+    case KEY_F7:
+        outkey = RKEY_F7;
+        break;
+    case KEY_F8:
+        outkey = RKEY_F8;
+        break;
+    case KEY_F9:
+        outkey = RKEY_F9;
+        break;
+    case KEY_F10:
+        outkey = RKEY_F10;
+        break;
+    case KEY_F11:
+        outkey = RKEY_F11;
+        break;
+    case KEY_F12:
+        outkey = RKEY_F12;
+        break;
+    case KEY_F13:
+        outkey = RKEY_F13;
+        break;
+    case KEY_F14:
+        outkey = RKEY_F14;
+        break;
+    case KEY_F15:
+        outkey = RKEY_F15;
+        break;
+    case KEY_F16:
+        outkey = RKEY_F16;
+        break;
+    case KEY_F17:
+        outkey = RKEY_F17;
+        break;
+    case KEY_F18:
+        outkey = RKEY_F18;
+        break;
+    case KEY_F19:
+        outkey = RKEY_F19;
+        break;
+    case KEY_F20:
+        outkey = RKEY_F20;
+        break;
+    case KEY_F21:
+        outkey = RKEY_F21;
+        break;
+    case KEY_F22:
+        outkey = RKEY_F22;
+        break;
+    case KEY_F23:
+        outkey = RKEY_F23;
+        break;
+    case KEY_F24:
+        outkey = RKEY_F24;
+        break;
     }
     return outkey;
 }
@@ -526,20 +627,20 @@ static uint32_t invert_key[] = {
 
     0,/* KEY_EXCLAMATION, */
     0,/* KEY_AT, */
-    0,/* KEY_HASH, */
+    KEY_NUMERIC_POUND,/* KEY_HASH, */
     0, /* KEY_DOLLAR, */
     0,/* KEY_PERCENT, */
     0,/* KEY_CARET, */
     0,/* KEY_AMPERSAND, */
-    0,/* KEY_ASTERISK, */
-    0,/* KEY_LPAREN, */
-    0,/* KEY_RPAREN, */
+    KEY_NUMERIC_STAR,/* KEY_ASTERISK, */
+    KEY_KPLEFTPAREN, /* KEY_LPAREN, */
+    KEY_KPRIGHTPAREN,/* KEY_RPAREN, */
     KEY_MINUS,
     KEY_KPPLUS,
-    0,/* Divide */
+    KEY_KPSLASH,/* Divide */
 
-    0,/* KEY_LBRACE, */
-    0,/* KEY_RBRACE, */
+    KEY_LEFTBRACE,/* KEY_LBRACE, */
+    KEY_RIGHTBRACE,/* KEY_RBRACE, */
     0,/* KEY_COLON, */
     KEY_SEMICOLON,
     KEY_COMMA,
@@ -547,10 +648,63 @@ static uint32_t invert_key[] = {
     0,/* KEY_QUERY, */
 
     KEY_SPACE,
-
-    0 /*KEY_SHIFT*/,
     KEY_ENTER,
     KEY_BACKSPACE,
+
+    KEY_CAPSLOCK,
+    KEY_NUMLOCK,
+    KEY_LEFTSHIFT,
+    KEY_RIGHTSHIFT,
+    KEY_LEFTCTRL,
+    KEY_RIGHTCTRL,
+    KEY_LEFTALT,
+    KEY_RIGHTALT,
+    KEY_LEFTMETA,
+    KEY_RIGHTMETA,
+
+    KEY_ESC,
+    KEY_PAGEUP,
+    KEY_PAGEDOWN,
+    KEY_HOME,
+    KEY_END,
+    KEY_INSERT,
+    KEY_DELETE,
+    KEY_BACKSPACE,
+
+    KEY_KP1,
+    KEY_KP2,
+    KEY_KP3,
+    KEY_KP4,
+    KEY_KP5,
+    KEY_KP6,
+    KEY_KP7,
+    KEY_KP8,
+    KEY_KP9,
+
+  KEY_F1,
+  KEY_F2,
+  KEY_F3,
+  KEY_F4,
+  KEY_F5,
+  KEY_F6,
+  KEY_F7,
+  KEY_F8,
+  KEY_F9,
+  KEY_F10,
+  KEY_F11,
+  KEY_F12,
+  KEY_F13,
+  KEY_F14,
+  KEY_F15,
+  KEY_F16,
+  KEY_F17,
+  KEY_F18,
+  KEY_F19,
+  KEY_F20,
+  KEY_F21,
+  KEY_F22,
+  KEY_F23,
+  KEY_F24,
 };
 
 uint32_t rawkey_to_scancode(RawKey rawkey) {

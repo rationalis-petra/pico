@@ -35,6 +35,7 @@
 #include "test_pico/pico.h"
 #include "test_rune/rune.h"
 #include "test_assembler/test_assembler.h"
+#include "test_atlas/test_atlas.h"
 #include "test_pvm/test_pvm.h"
 
 void all_suites(TestLog* log, Allocator* a, CodegenBackend backend);
@@ -140,6 +141,11 @@ void all_suites(TestLog *log, Allocator *a, CodegenBackend backend) {
         init_dynamic_vars(stdalloc);
         thread_init_dynamic_vars();
         init_codegen(backend, stdalloc);
+    }
+
+    if (suite_start(log, mv_string("atlas"))) {
+        run_atlas_tests(log, a);
+        suite_end(log);
     }
 
     if (suite_start(log, mv_string("pvm"))) {

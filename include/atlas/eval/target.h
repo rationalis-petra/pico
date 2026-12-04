@@ -91,6 +91,8 @@ void delete_target_map(TargetMap* map);
 
 Run translate_monad_from_rune(ValRef val, RuneEnv* env, RegionAllocator* region, AtErrorPoint* point);
 TargetRef translate_from_rune(ValRef val, RuneEnv* env, TargetMap* map, RegionAllocator* region, AtErrorPoint* point);
+TargetRef target_to_ref(AtlasTarget target, TargetMap* map);
+bool target_eq(AtlasTarget lhs, AtlasTarget rhs);
 AtlasTarget deref_target(TargetRef ref, TargetMap* map); 
 Module* target_module(TargetRef ref, TargetMap* map); 
 void set_target_module(TargetRef ref, Module* module, TargetMap* map); 

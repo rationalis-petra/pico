@@ -205,13 +205,11 @@ uint64_t hash_target(AtlasTarget target) {
 };
 
 bool dep_array_eq(DependencyArray lhs, DependencyArray rhs) {
-  if (lhs.len != rhs.len) return false;
-  for (size_t i = 0; i < lhs.len; i++)  {
-    TargetRef lhd = lhs.data[i];
-    TargetRef rhd = rhs.data[i];
-    return lhd.ref == rhd.ref;
-  }
-  return false;
+    if (lhs.len != rhs.len) return false;
+    for (size_t i = 0; i < lhs.len; i++) {
+        if (lhs.data[i].ref != rhs.data[i].ref) return false;
+    }
+    return true;
 }
 
 bool string_slice_eq(StringSlice lhs, StringSlice rhs) {
@@ -293,7 +291,7 @@ static bool translate_cb(ValRef val, void* cb_data, size_t size, void* out) {
     return true;
 }
 
-static TargetRef target_to_ref(AtlasTarget target, TargetMap* map) {
+TargetRef target_to_ref(AtlasTarget target, TargetMap* map) {
     uint64_t target_hash = hash_target(target);
     size_t index = target_hash % map->hash_size;
     TargetCell* cell = &map->cells[index];
