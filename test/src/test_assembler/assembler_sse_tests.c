@@ -83,6 +83,36 @@ void run_sse_assembler_tests(TestLog *log, Allocator *a) {
         }
     }
 
+    if (test_start(log, mv_string("cvtsi2ss-xmm32-r64"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0xF3, 0x48, 0x0F, 0x2A, 0xC0, 0x90 };
+            build_binary_op(CvtSI2SS, reg(XMM0, sz_32), reg(RAX, sz_64), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
+    if (test_start(log, mv_string("cvtsi2ss-xmm32-m64"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0xF3, 0x48, 0x0F, 0x2A, 0x44, 0x24, 0x08, 0x90 };
+            build_binary_op(CvtSI2SS, reg(XMM0, sz_32), rref8(RSP, 8, sz_64), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
+    if (test_start(log, mv_string("cvtsi2sd-xmm64-r32"))) {
+        ASM_TEST() {
+            uint8_t expected[] = { 0xF2, 0x0F, 0x2A, 0xC1, 0x90 };
+            build_binary_op(CvtSI2SD, reg(XMM0, sz_64), reg(RCX, sz_32), ass, &gpa, &point);
+
+            check_asm_eq(expected, ass, &gpa, log);
+            clear_assembler(ass);
+        }
+    }
+
     if (test_start(log, mv_string("cmpss-xmm32-xmm32-imm8"))) {
         ASM_TEST() {
             uint8_t expected[] = { 0xF3, 0x0F, 0xC2, 0xC1, 0x01, 0x90 };

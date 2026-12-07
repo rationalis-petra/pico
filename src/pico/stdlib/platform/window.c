@@ -21,6 +21,13 @@ static PiType* keystate_ty;
 static PiType* keymap_ty;
 static PiType* raw_key_ty;
 static PiType* key_ty;
+static PiType* cursor_mode_ty;
+
+static void relic_set_cursor_mode(PlWindow* window, uint32_t mode) {
+    if (mode <= WindowCursorCaptured) {
+        pl_set_cursor_mode(window, (WindowCursorMode)mode);
+    }
+}
 
 Result_t relic_init_window_system() {
     Allocator* stdalloc = get_std_allocator();
@@ -279,6 +286,18 @@ void add_window_module(Assembler *ass, Module *platform, RegionAllocator* region
     e = get_def_internal(name, module);
     raw_key_ty = e->value;
 
+    typep = mk_named_type(pia, "CursorMode",
+        mk_sz_enum_type(pia, 32, 3,
+                        "normal", 0,
+                        "confined", 0,
+                        "captured", 0));
+    type = (PiType) {.sort = TType};
+    name = string_to_name(mv_string("CursorMode"));
+    add_def(module, name, type, &typep, null_segments, NULL);
+    clear_assembler(ass);
+    e = get_def_internal(name, module);
+    cursor_mode_ty = e->value;
+
 
     typep = mk_named_type(pia, "Key", mk_sz_enum_type(
         pia, 32, 86, "a", 0, "b", 0, "c", 0, "d", 0, "e", 0, "f", 0, "g", 0, "h", 0,
@@ -309,12 +328,14 @@ void add_window_module(Assembler *ass, Module *platform, RegionAllocator* region
 
 
     typep = mk_named_type(pia, "WindowMessage",
-        mk_enum_type(pia, 5,
+        mk_enum_type(pia, 7,
                      "resize", 2, mk_prim_type(pia, UInt_32), mk_prim_type(pia, UInt_32),
                      "key-event", 3, raw_key_ty, mk_prim_type(pia, UInt_32), mk_prim_type(pia, Bool),
                      "modifier-key-event", 4, mk_prim_type(pia, UInt_32), mk_prim_type(pia, UInt_32), mk_prim_type(pia, UInt_32), mk_prim_type(pia, UInt_32),
                      "keymap", 1, keymap_ty,
-                     "pointer-move", 2, mk_prim_type(pia, Float_32), mk_prim_type(pia, Float_32)));
+                     "pointer-move", 4, mk_prim_type(pia, Float_32), mk_prim_type(pia, Float_32), mk_prim_type(pia, Float_32), mk_prim_type(pia, Float_32),
+                     "pointer-button", 2, mk_prim_type(pia, UInt_32), mk_prim_type(pia, Bool),
+                     "pointer-delta", 2, mk_prim_type(pia, Float_32), mk_prim_type(pia, Float_32)));
 
     type = (PiType) {.sort = TType};
     name = string_to_name(mv_string("WindowMessage"));
@@ -326,6 +347,23 @@ void add_window_module(Assembler *ass, Module *platform, RegionAllocator* region
     typep = mk_proc_type(pia, 0, mk_type_app(pia, get_result_type(), mk_prim_type(pia, Unit), mk_prim_type(pia, Unit)));
     build_init_window_system_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("init"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
+    typep = mk_proc_type(pia, 2,
+                         copy_pi_type_p(window_ty, pia),
+                         copy_pi_type_p(cursor_mode_ty, pia),
+                         mk_prim_type(pia, Unit));
+    CType mode_ctype = mk_primint_ctype((CPrimInt){.prim = CInt, .is_signed = Unsigned});
+    CType fn_ctype = mk_fn_ctype(pia, 2,
+                                 "window", mk_voidptr_ctype(pia),
+                                 "mode", mode_ctype,
+                                 (CType){.sort = CSVoid});
+    convert_c_fn(relic_set_cursor_mode, &fn_ctype, typep, ass, &ra, &point);
+    delete_c_type(fn_ctype, pia);
+    name = string_to_name(mv_string("set-cursor-mode"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);

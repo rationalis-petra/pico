@@ -96,8 +96,8 @@ ifeq ($(WINDOW_SYSTEM), X11)
   DEBUG_FLAGS := $(DEBUG_FLAGS) -DWINDOW_SYSTEM=1 -lX11 -lxkbcommon
   RELEASE_FLAGS := $(RELEASE_FLAGS) -DWINDOW_SYSTEM=1 -lX11 -lxkbcommon
 else ifeq ($(WINDOW_SYSTEM), WAYLAND)
-  DEBUG_FLAGS := $(DEBUG_FLAGS) -DWINDOW_SYSTEM=2 -lwayland-client -lxkbcommon
-  RELEASE_FLAGS := $(RELEASE_FLAGS) -DWINDOW_SYSTEM=2 -lwayland-client -lxkbcommon
+	DEBUG_FLAGS := $(DEBUG_FLAGS) -DWINDOW_SYSTEM=2 -lwayland-client -lwayland-cursor -lxkbcommon
+	RELEASE_FLAGS := $(RELEASE_FLAGS) -DWINDOW_SYSTEM=2 -lwayland-client -lwayland-cursor -lxkbcommon
 else ifeq ($(WINDOW_SYSTEM), WIN32)
   DEBUG_FLAGS := $(DEBUG_FLAGS) -DWINDOW_SYSTEM=3 
   RELEASE_FLAGS := $(RELEASE_FLAGS) -DWINDOW_SYSTEM=3 

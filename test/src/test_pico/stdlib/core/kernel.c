@@ -51,6 +51,16 @@ void run_pico_stdlib_core_kernel_tests(TestLog *log, Module* module, Environment
         TEST_EQ("(narrow F32 (is F64 1.0))");
     }
 
+    if (test_start(log, mv_string("narrow-i64->f32"))) {
+        float32_t expected = 1099511627776.0;
+        TEST_EQ("(narrow F32 (prim.i64.* (is I64 1048576) (is I64 1048576)))");
+    }
+
+    if (test_start(log, mv_string("narrow-i32->f64"))) {
+        float64_t expected = 12345.0;
+        TEST_EQ("(narrow F64 (is I32 12345))");
+    }
+
     // -------------------------------------------------------------------------
     //
     //     Static control and binding - seq/let

@@ -2177,8 +2177,8 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 PiType* enum_type = src_type;
                 size_t enum_size = pi_stack_size_of(*enum_type);
                 LocationSize sz = tag_size_sz(enum_type->enumeration.tag_size);
-                build_binary_op(Sub, reg(RSP, sz_64), imm32(enum_size), ass, a, point);
-                build_binary_op(Mov, rref8(RSP, 0, sz), imm32(syn.constructor.tag), ass, a, point);
+                build_binary_op(Sub, reg(RSP, sz_64), imma(enum_size), ass, a, point);
+                build_binary_op(Mov, rref8(RSP, 0, sz), imma(syn.constructor.tag), ass, a, point);
                 data_stack_grow(env, enum_size);
             }
         } else {
@@ -2266,7 +2266,7 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
             PiType* src_type = strip_type(type);
             if (src_type->sort == TEnum) {
                 PiType* enum_type = src_type;
-                size_t enum_stack_size = pi_size_of(*enum_type);
+                size_t enum_stack_size = pi_stack_size_of(*enum_type);
                 size_t variant_stack_size = calc_variant_stack_size(enum_type->enumeration.variants.data[syn.variant.tag].val);
 
                 // Make space to fit the (final) variant
@@ -3414,15 +3414,30 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         // TODO: bounds check?
         // TODO: if signed -ve => 0??
 
-        // TODO (BUG): generate appropriate assembly to convert between floating
-        // point values
+        // Check if we are doing a F64 -> F32 narrowing
         if (type->sort == TPrim && type->prim == Float_32 &&
             get_type(syn.narrow.val, ictx.tape)->sort == TPrim &&
             get_type(syn.narrow.val, ictx.tape)->prim == Float_64) {
             build_binary_op(CvtSD2SS, reg(XMM0, sz_32), rref8(RSP, 0, sz_64), ass, a, point);
             build_binary_op(MovSS, rref8(RSP, 0, sz_32), reg(XMM0, sz_32), ass, a, point);
         }
-        // point values!
+
+        PiType* source_type = get_type(syn.narrow.val, ictx.tape);
+        if (type->sort == TPrim &&
+            (type->prim == Float_32 || type->prim == Float_64) &&
+            source_type->sort == TPrim &&
+            (source_type->prim == Int_32 || source_type->prim == Int_64)) {
+            BinaryOp conversion = type->prim == Float_32 ? CvtSI2SS : CvtSI2SD;
+            LocationSize source_size = source_type->prim == Int_32 ? sz_32 : sz_64;
+            LocationSize dest_size = type->prim == Float_32 ? sz_32 : sz_64;
+            build_binary_op(conversion, reg(XMM0, dest_size),
+                            rref8(RSP, 0, source_size), ass, a, point);
+            if (type->prim == Float_32) {
+                build_binary_op(MovSS, rref8(RSP, 0, sz_32), reg(XMM0, sz_32), ass, a, point);
+            } else {
+                build_binary_op(MovSD, rref8(RSP, 0, sz_64), reg(XMM0, sz_64), ass, a, point);
+            }
+        }
         break;
     case SSizeOf: {
         generate_size_of(RAX, get_syntax(syn.size, ictx.tape).type_val, env, ass, a, point);

@@ -20,8 +20,11 @@
 //   • /usr/include/wayland-client-core.h
 //   • https://wayland-book.com/seat/keyboard.html
 #include <wayland-client.h>
+#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
+#include "platform/window/pointer-constraints-unstable-v1-client-protocol.h"
+#include "platform/window/relative-pointer-unstable-v1-client-protocol.h"
 
 
 // GLOBAL DATA FOR OUR FUNCTIONS (CALLBACKS)
@@ -69,6 +72,10 @@ struct wl_seat* seat;
 static struct wl_keyboard* kb;
 // TODO (MAYBE BUG) Investigate multiple pointers on wayland
 static struct wl_pointer* pointer;
+static struct zwp_pointer_constraints_v1* pointer_constraints;
+static struct zwp_relative_pointer_manager_v1* relative_pointer_manager;
+static struct wl_cursor_theme* cursor_theme;
+static struct wl_cursor* default_cursor;
 
 // ---------------------------------------- 
 
@@ -213,9 +220,36 @@ static struct wl_keyboard_listener kb_listener = {
  * 
  */
 
-static void on_pointer_enter(void* data, struct wl_pointer* p, uint32_t serial, struct wl_surface* surface, wl_fixed_t sx,  wl_fixed_t sy) {}
+static void on_pointer_enter(void* data, struct wl_pointer* p, uint32_t serial, struct wl_surface* surface, wl_fixed_t sx, wl_fixed_t sy) {
+    PtrArray* windows = data;
+    PlWindow* window = windows->data[0];
+    window->pointer_enter_serial = serial;
+    if (window->cursor_mode != WindowCursorCaptured && default_cursor && window->cursor_surface) {
+        struct wl_cursor_image* image = default_cursor->images[0];
+        struct wl_buffer* buffer = wl_cursor_image_get_buffer(image);
+        wl_surface_attach(window->cursor_surface, buffer, 0, 0);
+        wl_surface_damage(window->cursor_surface, 0, 0, image->width, image->height);
+        wl_surface_commit(window->cursor_surface);
+        wl_pointer_set_cursor(p, serial, window->cursor_surface,
+                              image->hotspot_x, image->hotspot_y);
+    } else if (window->cursor_mode == WindowCursorCaptured) {
+        wl_pointer_set_cursor(p, serial, NULL, 0, 0);
+    }
+    WinMessage message = (WinMessage) {
+        .type = PointerMove,
+        .pointer_move.new_pos.x = wl_fixed_to_double(sx),
+        .pointer_move.new_pos.y = wl_fixed_to_double(sy),
+        .pointer_move.center_pos.x = wl_fixed_to_double(sx) - (float)window->width * 0.5f,
+        .pointer_move.center_pos.y = wl_fixed_to_double(sy) - (float)window->height * 0.5f,
+    };
+    push_wm(message, &window->messages);
+}
 
-static void on_pointer_leave(void* data, struct wl_pointer* p, uint32_t serial, struct wl_surface* surface) {}
+static void on_pointer_leave(void* data, struct wl_pointer* p, uint32_t serial, struct wl_surface* surface) {
+    PtrArray* windows = data;
+    PlWindow* window = windows->data[0];
+    window->pointer_enter_serial = 0;
+}
 
 static void on_pointer_motion(void* data, struct wl_pointer* p, uint32_t time, wl_fixed_t sx, wl_fixed_t sy) {
     PtrArray* windows = data;
@@ -223,16 +257,50 @@ static void on_pointer_motion(void* data, struct wl_pointer* p, uint32_t time, w
     // TODO: select currently active window!!!
     PlWindow* window = windows->data[0];
 
+    if (window->cursor_mode == WindowCursorCaptured) return;
+
     WinMessage message = (WinMessage) {
         .type = PointerMove,
         .pointer_move.new_pos.x = wl_fixed_to_double(sx),
         .pointer_move.new_pos.y = wl_fixed_to_double(sy),
+        .pointer_move.center_pos.x = wl_fixed_to_double(sx) - (float)window->width * 0.5f,
+        .pointer_move.center_pos.y = wl_fixed_to_double(sy) - (float)window->height * 0.5f,
     };
 
     push_wm(message, &window->messages);
 }
 
-static void on_pointer_button(void* data, struct wl_pointer* p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {};
+static void on_relative_motion(void* data, struct zwp_relative_pointer_v1* relative,
+                               uint32_t time_hi, uint32_t time_lo,
+                               wl_fixed_t dx, wl_fixed_t dy,
+                               wl_fixed_t dx_unaccelerated, wl_fixed_t dy_unaccelerated) {
+    PlWindow* window = data;
+    if (window->cursor_mode != WindowCursorCaptured) return;
+    WinMessage message = (WinMessage) {
+        .type = PointerDelta,
+        .pointer_delta.dx = (float)wl_fixed_to_double(dx_unaccelerated),
+        .pointer_delta.dy = (float)wl_fixed_to_double(dy_unaccelerated),
+    };
+    push_wm(message, &window->messages);
+}
+
+static const struct zwp_relative_pointer_v1_listener relative_pointer_listener = {
+    .relative_motion = on_relative_motion,
+};
+
+static void on_pointer_button(void* data, struct wl_pointer* p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
+    PtrArray* windows = data;
+    PlWindow* window = windows->data[0];
+    uint32_t button = b == BTN_LEFT ? 0 : b == BTN_RIGHT ? 1 : b == BTN_MIDDLE ? 2 : UINT32_MAX;
+    if (button == UINT32_MAX) return;
+
+    WinMessage message = (WinMessage) {
+        .type = PointerButton,
+        .pointer_button.button = button,
+        .pointer_button.pressed = st == WL_POINTER_BUTTON_STATE_PRESSED,
+    };
+    push_wm(message, &window->messages);
+}
 static void on_pointer_frame(void* data, struct wl_pointer* p) {};
 
 static void on_pointer_axis(void* data, struct wl_pointer* p, uint32_t t, uint32_t a, wl_fixed_t v) {};
@@ -304,6 +372,12 @@ void reg_glob(void *data, struct wl_registry *reg, uint32_t name, const char *in
 	} else if (!strcmp(intf, wl_seat_interface.name)) {
 		seat = wl_registry_bind(reg, name, &wl_seat_interface, 1);
 		wl_seat_add_listener(seat, &seat_listener, data);
+    } else if (!strcmp(intf, zwp_pointer_constraints_v1_interface.name)) {
+        pointer_constraints = wl_registry_bind(reg, name,
+            &zwp_pointer_constraints_v1_interface, 1);
+    } else if (!strcmp(intf, zwp_relative_pointer_manager_v1_interface.name)) {
+        relative_pointer_manager = wl_registry_bind(reg, name,
+            &zwp_relative_pointer_manager_v1_interface, 1);
 	}
 }
 
@@ -401,10 +475,15 @@ int pl_init_window_system(Allocator* a) {
     wl_registry_add_listener(wl_registry, &wl_listener, &windows);
 
     wl_display_roundtrip(wl_display); // tell the server that we are looking for data
+    cursor_theme = wl_cursor_theme_load(NULL, 24, wl_sharer);
+    if (cursor_theme) default_cursor = wl_cursor_theme_get_cursor(cursor_theme, "left_ptr");
     return 0;
 }
 
 void pl_teardown_window_system() {
+    if (cursor_theme) wl_cursor_theme_destroy(cursor_theme);
+    if (relative_pointer_manager) zwp_relative_pointer_manager_v1_destroy(relative_pointer_manager);
+    if (pointer_constraints) zwp_pointer_constraints_v1_destroy(pointer_constraints);
     wl_display_disconnect(wl_display);
 }
 
@@ -415,6 +494,8 @@ PlWindow* pl_create_window(String name, int width, int height) {
         .height = height,
         .name = name,
         .should_close = false,
+        .cursor_mode = WindowCursorNormal,
+        .cursor_surface = wl_compositor_create_surface(wl_compositor),
         .messages = mk_wm_array(8, wsa),
     };
 
@@ -453,6 +534,11 @@ PlWindow* pl_create_window(String name, int width, int height) {
 }
 
 void pl_destroy_window(PlWindow *window) {
+    pl_set_cursor_mode(window, WindowCursorNormal);
+    if (window->relative_pointer) zwp_relative_pointer_v1_destroy(window->relative_pointer);
+    if (window->locked_pointer) zwp_locked_pointer_v1_destroy(window->locked_pointer);
+    if (window->confined_pointer) zwp_confined_pointer_v1_destroy(window->confined_pointer);
+    if (window->cursor_surface) wl_surface_destroy(window->cursor_surface);
     for (size_t i = 0; i < 2; i++) {
         destroy_win_buffer(&window->render.buffers[i]);
     }
@@ -468,6 +554,62 @@ void pl_destroy_window(PlWindow *window) {
 
 bool pl_window_should_close(PlWindow *window) {
     return window->should_close;
+}
+
+void pl_set_cursor_mode(PlWindow* window, WindowCursorMode mode) {
+    if (!window || window->cursor_mode == mode) return;
+    WindowCursorMode requested_mode = mode;
+    if ((mode == WindowCursorConfined && !pointer_constraints) ||
+        (mode == WindowCursorCaptured && (!pointer_constraints || !relative_pointer_manager))) {
+        mode = WindowCursorNormal;
+    }
+
+    if (window->relative_pointer) {
+        zwp_relative_pointer_v1_destroy(window->relative_pointer);
+        window->relative_pointer = NULL;
+    }
+    if (window->locked_pointer) {
+        zwp_locked_pointer_v1_destroy(window->locked_pointer);
+        window->locked_pointer = NULL;
+    }
+    if (window->confined_pointer) {
+        zwp_confined_pointer_v1_destroy(window->confined_pointer);
+        window->confined_pointer = NULL;
+    }
+
+    window->cursor_mode = requested_mode;
+    if (pointer && window->pointer_enter_serial) {
+        if (mode == WindowCursorCaptured) {
+            wl_pointer_set_cursor(pointer, window->pointer_enter_serial, NULL, 0, 0);
+        } else if (default_cursor && window->cursor_surface) {
+            struct wl_cursor_image* image = default_cursor->images[0];
+            wl_surface_attach(window->cursor_surface,
+                wl_cursor_image_get_buffer(image), 0, 0);
+            wl_surface_damage(window->cursor_surface, 0, 0, image->width, image->height);
+            wl_surface_commit(window->cursor_surface);
+            wl_pointer_set_cursor(pointer, window->pointer_enter_serial,
+                window->cursor_surface, image->hotspot_x, image->hotspot_y);
+        }
+    }
+
+    if (!pointer_constraints || !pointer) return;
+    if (mode == WindowCursorConfined) {
+        window->confined_pointer = zwp_pointer_constraints_v1_confine_pointer(
+            pointer_constraints, window->surface, pointer, NULL,
+            ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
+    } else if (mode == WindowCursorCaptured) {
+        window->locked_pointer = zwp_pointer_constraints_v1_lock_pointer(
+            pointer_constraints, window->surface, pointer, NULL,
+            ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
+        if (relative_pointer_manager) {
+            window->relative_pointer = zwp_relative_pointer_manager_v1_get_relative_pointer(
+                relative_pointer_manager, pointer);
+            zwp_relative_pointer_v1_add_listener(window->relative_pointer,
+                &relative_pointer_listener, window);
+        }
+    }
+    wl_surface_commit(window->surface);
+    wl_display_flush(wl_display);
 }
 
 WinMessageSlice pl_poll_events(PlWindow* window, Allocator* a) {

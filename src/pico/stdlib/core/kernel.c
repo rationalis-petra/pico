@@ -349,6 +349,10 @@ void add_kernel_module(Module* core, RegionAllocator* region) {
     name = string_to_name(mv_string("Address"));
     add_def(module, name, type, &type_data, null_segments, NULL);
 
+    type_val = (PiType) {.sort = TPrim, .prim = TMacro};
+    name = string_to_name(mv_string("Macro"));
+    add_def(module, name, type, &type_data, null_segments, NULL);
+
     type_val = (PiType) {.sort = TPrim, .prim = Int_64};
     name = string_to_name(mv_string("I64"));
     add_def(module, name, type, &type_data, null_segments, NULL);

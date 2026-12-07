@@ -1791,7 +1791,7 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
     case FUnName: {
         if (raw.branch.nodes.len != 2) {
             err.range = raw.range;
-            err.message = mv_cstr_doc("Term former 'unname' expects precisely 2 arguments!", a);
+            err.message = mv_cstr_doc("Term former 'unname' expects precisely 1 argument!", a);
             throw_pi_error(ctx.point, err);
         }
 
@@ -3053,7 +3053,7 @@ SynRef abstract_expr_i(RawTree raw, AbstractionICtx ctx) {
         case HeadMacro: {
             // Call the function (uses Pico ABI)
             MacroResult output = eval_macro(head, raw, ctx);
-            if (output.result_type == 1) {
+            if (output.result_type == Ok) {
                 return abstract_expr_i(output.term, ctx);
             } else {
                 PicoError err = (PicoError) {
@@ -3219,7 +3219,7 @@ TopLevel abstract_i(RawTree raw, AbstractionICtx ctx) {
             return mk_toplevel(head.former, raw, ctx);
         case HeadMacro: {
             MacroResult output = eval_macro(head, raw, ctx);
-            if (output.result_type == 1) {
+            if (output.result_type == Ok) {
                 return abstract_i(output.term, ctx);
             } else {
                 PicoError err = (PicoError) {

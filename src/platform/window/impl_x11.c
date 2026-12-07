@@ -30,6 +30,15 @@ Display* get_x11_display() {
     return x11_display;
 }
 
+static Cursor create_invisible_cursor(Window window) {
+    static char empty_bits[] = {0};
+    Pixmap bitmap = XCreateBitmapFromData(x11_display, window, empty_bits, 1, 1);
+    XColor black = {0};
+    Cursor cursor = XCreatePixmapCursor(x11_display, bitmap, bitmap, &black, &black, 0, 0);
+    XFreePixmap(x11_display, bitmap);
+    return cursor;
+}
+
 // External
 // ------------
 
@@ -59,7 +68,8 @@ PlWindow* pl_create_window(String name, int width, int height) {
 	XSetWMProtocols(x11_display, xwin, &WM_DELETE_WINDOW, 1);
 
     XMapWindow(x11_display, xwin);
-    XSelectInput(x11_display, xwin, KeyPressMask | ButtonPressMask | StructureNotifyMask);
+    XSelectInput(x11_display, xwin, KeyPressMask | ButtonPressMask | ButtonReleaseMask |
+                 PointerMotionMask | StructureNotifyMask);
     XMapRaised(x11_display, xwin);
     XFlush(x11_display);
 
@@ -68,12 +78,17 @@ PlWindow* pl_create_window(String name, int width, int height) {
         .width = width,
         .height = height,
         .should_close = false,
+        .cursor_mode = WindowCursorNormal,
     };
+    win->invisible_cursor = create_invisible_cursor(xwin);
     
     return win;
 }
 
 void pl_destroy_window(PlWindow *window) {
+    pl_set_cursor_mode(window, WindowCursorNormal);
+    XUngrabPointer(x11_display, CurrentTime);
+    if (window->invisible_cursor) XFreeCursor(x11_display, window->invisible_cursor);
    XUnmapWindow(x11_display, window->x11_window);
    XDestroyWindow(x11_display, window->x11_window);
    XFlush(x11_display);
@@ -82,6 +97,34 @@ void pl_destroy_window(PlWindow *window) {
 
 bool pl_window_should_close(PlWindow *window) {
     return window->should_close;
+}
+
+void pl_set_cursor_mode(PlWindow* window, WindowCursorMode mode) {
+    if (!window || window->cursor_mode == mode) return;
+    XUngrabPointer(x11_display, CurrentTime);
+    window->ignore_warp = false;
+
+    if (mode == WindowCursorNormal) {
+        XUndefineCursor(x11_display, window->x11_window);
+    } else {
+        Cursor cursor = mode == WindowCursorCaptured ? window->invisible_cursor : None;
+        int result = XGrabPointer(x11_display, window->x11_window, True,
+            ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+            GrabModeAsync, GrabModeAsync, window->x11_window, cursor, CurrentTime);
+        if (result != GrabSuccess) {
+            window->cursor_mode = WindowCursorNormal;
+            return;
+        }
+        if (mode == WindowCursorCaptured) {
+            XDefineCursor(x11_display, window->x11_window, window->invisible_cursor);
+            int center_x = (int)(window->width / 2);
+            int center_y = (int)(window->height / 2);
+            window->ignore_warp = true;
+            XWarpPointer(x11_display, None, window->x11_window, 0, 0, 0, 0, center_x, center_y);
+        }
+    }
+    window->cursor_mode = mode;
+    XFlush(x11_display);
 }
 
 #include <stdio.h>
@@ -113,12 +156,59 @@ WinMessageSlice pl_poll_events(PlWindow* window, Allocator* a) {
         }
     }
     
-    while (XCheckWindowEvent(x11_display, window->x11_window, ButtonPressMask | StructureNotifyMask, &event)) {
+    while (XCheckWindowEvent(x11_display, window->x11_window,
+                             ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
+                             StructureNotifyMask, &event)) {
         switch (event.type) {
         case DestroyNotify:
-        case ButtonPress:
             window->should_close = true;
             break;
+        case ButtonPress:
+        case ButtonRelease: {
+            uint32_t button = event.xbutton.button == Button1 ? 0 :
+                              event.xbutton.button == Button3 ? 1 :
+                              event.xbutton.button == Button2 ? 2 :
+                              event.xbutton.button - 1;
+            WinMessage message = (WinMessage) {
+                .type = PointerButton,
+                .pointer_button.button = button,
+                .pointer_button.pressed = event.type == ButtonPress,
+            };
+            push_wm(message, &out);
+            break;
+        }
+        case MotionNotify: {
+            if (window->cursor_mode == WindowCursorCaptured) {
+                int center_x = (int)(window->width / 2);
+                int center_y = (int)(window->height / 2);
+                if (window->ignore_warp && event.xmotion.x == center_x && event.xmotion.y == center_y) {
+                    window->ignore_warp = false;
+                    break;
+                }
+                int dx = event.xmotion.x - center_x;
+                int dy = event.xmotion.y - center_y;
+                if (dx != 0 || dy != 0) {
+                    WinMessage message = (WinMessage) {
+                        .type = PointerDelta,
+                        .pointer_delta.dx = (float)dx,
+                        .pointer_delta.dy = (float)dy,
+                    };
+                    push_wm(message, &out);
+                }
+                window->ignore_warp = true;
+                XWarpPointer(x11_display, None, window->x11_window, 0, 0, 0, 0, center_x, center_y);
+                break;
+            }
+            WinMessage message = (WinMessage) {
+                .type = PointerMove,
+                .pointer_move.new_pos.x = event.xmotion.x,
+                .pointer_move.new_pos.y = event.xmotion.y,
+                .pointer_move.center_pos.x = (float)event.xmotion.x - (float)window->width * 0.5f,
+                .pointer_move.center_pos.y = (float)event.xmotion.y - (float)window->height * 0.5f,
+            };
+            push_wm(message, &out);
+            break;
+        }
         case ConfigureNotify: {
             uint32_t width = event.xconfigure.width;
             uint32_t height = event.xconfigure.height;
@@ -129,6 +219,8 @@ WinMessageSlice pl_poll_events(PlWindow* window, Allocator* a) {
                     .dims.height = height,
                 };
                 push_wm(message, &out);
+                window->width = width;
+                window->height = height;
             }
             break;
         }

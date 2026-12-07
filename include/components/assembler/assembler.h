@@ -90,6 +90,8 @@ typedef enum {
 
     // Conversions
     CvtSD2SS, // p 403.
+    CvtSI2SS,
+    CvtSI2SD,
 
     // ------------------
     //  Meta

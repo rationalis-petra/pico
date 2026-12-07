@@ -153,7 +153,7 @@ void add_list_module(Target target, Module *data, RegionAllocator* region) {
         "\n"
         "  (eset (u64.+ 1 terms.len) local-sym new-terms)\n"
         "  \n"
-        "  (:right (Syntax:node ar :special new-terms)))\n";
+        "  (:ok (Syntax:node ar :special new-terms)))\n";
     compile_toplevel(list_macro, module, target, &point, &pi_point, region);
 
     // Imperative Interface

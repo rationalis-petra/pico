@@ -29,12 +29,20 @@ struct PlWindow {
 
     // Internal state (used by us!)
     bool should_close;
+    WindowCursorMode cursor_mode;
+    bool ignore_warp;
+    Cursor invisible_cursor;
 };
 
 #elif (OS_FAMILY == UNIX) && (WINDOW_SYSTEM == 2)
 #include <wayland-client.h>
 
 struct wl_display* get_wl_display();
+struct zwp_locked_pointer_v1;
+struct zwp_confined_pointer_v1;
+struct zwp_relative_pointer_v1;
+struct wl_cursor;
+struct wl_cursor_theme;
 
 typedef struct {
     struct wl_buffer* wl_buf;
@@ -69,6 +77,13 @@ struct PlWindow {
     // Internal state (used by us!)
     bool configured;
     bool should_close;
+    WindowCursorMode cursor_mode;
+    bool ignore_warp;
+    uint32_t pointer_enter_serial;
+    struct zwp_locked_pointer_v1* locked_pointer;
+    struct zwp_confined_pointer_v1* confined_pointer;
+    struct zwp_relative_pointer_v1* relative_pointer;
+    struct wl_surface* cursor_surface;
     WinMessageArray messages;
 };
 
@@ -90,6 +105,9 @@ struct PlWindow {
 
     uint32_t width;
     uint32_t height;
+    WindowCursorMode cursor_mode;
+    bool ignore_warp;
+    bool cursor_hidden;
 
     WindowRenderData render;
 };

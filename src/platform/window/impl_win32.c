@@ -24,6 +24,38 @@ static StretchDIBitsFn stretch_dibits = NULL;
 static WNDCLASS wind_class;
 static const char* wind_class_name = "Relic Window Class";
 
+static void set_cursor_hidden(PlWindow* window, bool hidden) {
+    if (window->cursor_hidden == hidden) return;
+    if (hidden) {
+        while (ShowCursor(FALSE) >= 0) {}
+    } else {
+        while (ShowCursor(TRUE) < 0) {}
+    }
+    window->cursor_hidden = hidden;
+}
+
+static void set_cursor_clip(PlWindow* window, bool clipped) {
+    if (!clipped) {
+        ClipCursor(NULL);
+        return;
+    }
+    RECT rect;
+    GetClientRect(window->impl, &rect);
+    POINT top_left = {rect.left, rect.top};
+    POINT bottom_right = {rect.right, rect.bottom};
+    ClientToScreen(window->impl, &top_left);
+    ClientToScreen(window->impl, &bottom_right);
+    RECT screen_rect = {top_left.x, top_left.y, bottom_right.x, bottom_right.y};
+    ClipCursor(&screen_rect);
+}
+
+static void warp_cursor_to_center(PlWindow* window) {
+    POINT center = {(LONG)(window->width / 2), (LONG)(window->height / 2)};
+    ClientToScreen(window->impl, &center);
+    window->ignore_warp = true;
+    SetCursorPos(center.x, center.y);
+}
+
 static void draw_framebuffer(HDC dc, RECT client_area, FrameBuffer frame) {
     BITMAPINFO bitmap_info = {0};
     bitmap_info.bmiHeader.biSize = sizeof(bitmap_info.bmiHeader);
@@ -67,6 +99,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 
             .width = windowArea.right - windowArea.left,
             .height = windowArea.bottom - windowArea.top,
+            .cursor_mode = WindowCursorNormal,
         };
 
         WinMessage message = (WinMessage) {
@@ -114,6 +147,56 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             .key_event.key_id = key,
             .key_event.modifier_key_mask = 0,
             .key_event.key_pressed = uMsg == WM_KEYDOWN,
+        };
+        push_wm(message, &window->messages);
+        break;
+    }
+    case WM_MOUSEMOVE: {
+        float x = (float)(short)LOWORD(lParam);
+        float y = (float)(short)HIWORD(lParam);
+        if (window->cursor_mode == WindowCursorCaptured) {
+            float center_x = (float)window->width * 0.5f;
+            float center_y = (float)window->height * 0.5f;
+            if (window->ignore_warp && x == center_x && y == center_y) {
+                window->ignore_warp = false;
+                break;
+            }
+            float dx = x - center_x;
+            float dy = y - center_y;
+            if (dx != 0.0f || dy != 0.0f) {
+                WinMessage message = (WinMessage) {
+                    .type = PointerDelta,
+                    .pointer_delta.dx = dx,
+                    .pointer_delta.dy = dy,
+                };
+                push_wm(message, &window->messages);
+            }
+            warp_cursor_to_center(window);
+            break;
+        }
+        WinMessage message = (WinMessage) {
+            .type = PointerMove,
+            .pointer_move.new_pos.x = x,
+            .pointer_move.new_pos.y = y,
+            .pointer_move.center_pos.x = x - (float)window->width * 0.5f,
+            .pointer_move.center_pos.y = y - (float)window->height * 0.5f,
+        };
+        push_wm(message, &window->messages);
+        break;
+    }
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONUP:
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP: {
+        uint32_t button = (uMsg == WM_LBUTTONDOWN || uMsg == WM_LBUTTONUP) ? 0 :
+                          (uMsg == WM_RBUTTONDOWN || uMsg == WM_RBUTTONUP) ? 1 : 2;
+        bool pressed = uMsg == WM_LBUTTONDOWN || uMsg == WM_RBUTTONDOWN || uMsg == WM_MBUTTONDOWN;
+        WinMessage message = (WinMessage) {
+            .type = PointerButton,
+            .pointer_button.button = button,
+            .pointer_button.pressed = pressed,
         };
         push_wm(message, &window->messages);
         break;
@@ -180,6 +263,7 @@ PlWindow* pl_create_window(String name, int width, int height) {
 }
 
 void pl_destroy_window(PlWindow *window) {
+    pl_set_cursor_mode(window, WindowCursorNormal);
     sdelete_wm_array(window->messages);
     DestroyWindow(window->impl);
     mem_free(window, wsa);
@@ -187,6 +271,25 @@ void pl_destroy_window(PlWindow *window) {
 
 bool pl_window_should_close(PlWindow *window) {
     return window->should_close;
+}
+
+void pl_set_cursor_mode(PlWindow* window, WindowCursorMode mode) {
+    if (!window || window->cursor_mode == mode) return;
+
+    if (window->impl && GetCapture() == window->impl) ReleaseCapture();
+    set_cursor_clip(window, false);
+    set_cursor_hidden(window, false);
+    window->ignore_warp = false;
+
+    if (mode == WindowCursorConfined || mode == WindowCursorCaptured) {
+        set_cursor_clip(window, true);
+    }
+    if (mode == WindowCursorCaptured) {
+        SetCapture(window->impl);
+        set_cursor_hidden(window, true);
+        warp_cursor_to_center(window);
+    }
+    window->cursor_mode = mode;
 }
 
 WinMessageSlice pl_poll_events(PlWindow* window, Allocator* a) {

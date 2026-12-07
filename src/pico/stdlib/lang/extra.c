@@ -226,7 +226,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
         if (branch.type == RawBranch && branch.branch.hint == HSpecial) {
             if (branch.branch.nodes.len == 0) {
                 return (MacroResult) {
-                    .result_type = Left,
+                    .result_type = Err,
                     .err.message = mv_string("Malformed loop clause no terms provided"),
                     .err.range = branch.range,
                 };
@@ -234,7 +234,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
             RawTree clause_type = branch.branch.nodes.data[0];
             if (!is_symbol(clause_type)) {
                 return (MacroResult) {
-                    .result_type = Left,
+                    .result_type = Ok,
                     .err.message = mv_string("Malformed loop clause: expected first term to be a symbol"),
                     .err.range = branch.branch.nodes.data[0].range,
                 };
@@ -242,7 +242,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
             if (eq_symbol(&branch.branch.nodes.data[0], string_to_symbol(mv_string("for")))) {
                 if (stage != 0) {
                     return (MacroResult) {
-                        .result_type = Left,
+                        .result_type = Err,
                         .err.message = mv_string("For clauses can only appear at the beginning of a loop"),
                         .err.range = branch.branch.nodes.data[0].range,
                     };
@@ -250,7 +250,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
                 ForRange range;
                 if (branch.branch.nodes.len != 6) {
                     return (MacroResult) {
-                        .result_type = Left,
+                        .result_type = Err,
                         .err.message = mv_string("Malformed for clause: incorrect number of terms - expecting 6"),
                         .err.range = branch.range,
                     };
@@ -258,7 +258,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
 
                 if (!is_symbol(branch.branch.nodes.data[1])) {
                     return (MacroResult) {
-                        .result_type = Left,
+                        .result_type = Err,
                         .err.message = mv_string("For loop expects variable"),
                         .err.range = branch.branch.nodes.data[1].range,
                     };
@@ -271,7 +271,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
 
                     if (!eq_symbol(&branch.branch.nodes.data[4], string_to_symbol(mv_string("then")))) {
                         return (MacroResult) {
-                            .result_type = Left,
+                            .result_type = Err,
                             .err.message = mv_string("for x = loop clause expects 'then' as next token"),
                             .err.range = branch.branch.nodes.data[4].range,
                         };
@@ -288,7 +288,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
 
                     if (!is_symbol(branch.branch.nodes.data[4])) {
                         return (MacroResult) {
-                            .result_type = Left,
+                            .result_type = Err,
                             .err.message = mv_string("For loop expects one of 'upto', 'below', 'downto', 'above'"),
                             .err.range = branch.branch.nodes.data[4].range,
                         };
@@ -304,7 +304,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
                             range.type = Above;
                         } else {
                             return (MacroResult) {
-                                .result_type = Left,
+                                .result_type = Err,
                                 .err.message = mv_string("For loop expects one of 'upto', 'below', 'downto', 'above'"),
                                 .err.range = branch.branch.nodes.data[4].range,
                             };
@@ -319,7 +319,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
                     push_addr(rp, &loop_fors);
                 } else {
                     return (MacroResult) {
-                        .result_type = Left,
+                        .result_type = Err,
                         .err.message = mv_string("For loop expects 'from'"),
                         .err.range = branch.branch.nodes.data[2].range,
                     };
@@ -341,7 +341,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
                 push_rawtree(nodes.data[i], &loop_body_nodes);
             } else {
                 return (MacroResult) {
-                    .result_type = Left,
+                    .result_type = Err,
                     .err.message = mv_string("Malformed loop clause: expected on of 'while', 'for'"),
                     .err.range = branch.branch.nodes.data[0].range,
                 };
@@ -351,7 +351,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
             // TODO: add error message if stage is 2
             if (stage == 2) {
                 return (MacroResult) {
-                    .result_type = Left,
+                    .result_type = Err,
                     .err.message = mv_string("Malformed loop clause: expected on of 'while', 'for'"),
                     .err.range = branch.branch.nodes.data[0].range,
                 };
@@ -550,7 +550,7 @@ MacroResult loop_macro(RawTreePiList nodes) {
     //    [exit :unit]])
     
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term.type = RawBranch,
         .term.branch.hint = HExpression,
         .term.branch.nodes = labels_nodes,
@@ -566,7 +566,7 @@ void build_loop_macro(PiType* type, Assembler* ass, PiAllocator* pia, Allocator*
 MacroResult ann_macro(RawTreePiList nodes) {
     if (nodes.len < 3) {
         return (MacroResult) {
-            .result_type = Left,
+            .result_type = Err,
             .err.message = mv_string("Malformed annotation (ann): expected at least three terms"),
             .err.range = nodes.data[0].range,
         };
@@ -632,7 +632,7 @@ MacroResult ann_macro(RawTreePiList nodes) {
         }, &decl_nodes);
 
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term.type = RawBranch,
         .term.branch.hint = HExpression,
         .term.branch.nodes = decl_nodes,
@@ -648,7 +648,7 @@ void build_ann_macro(PiType* type, Assembler* ass, PiAllocator* pia,  Allocator*
 MacroResult when_macro(RawTreePiList nodes) {
     if (nodes.len < 3) {
         return (MacroResult) {
-            .result_type = Left,
+            .result_type = Err,
             .err.message = mv_string("Malformed when: expected at least two terms: the condition and body."),
             .err.range = nodes.data[0].range,
         };
@@ -703,7 +703,7 @@ MacroResult when_macro(RawTreePiList nodes) {
         }, &if_nodes);
 
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term.type = RawBranch,
         .term.branch.hint = HExpression,
         .term.branch.nodes = if_nodes,
@@ -719,7 +719,7 @@ void build_when_macro(PiType* type, Assembler* ass, PiAllocator* pia,  Allocator
 MacroResult thread_macro(RawTreePiList nodes) {
     if (nodes.len < 2) {
         return (MacroResult) {
-            .result_type = Left,
+            .result_type = Err,
             .err.message = mv_string("Malformed threading macro (->): expected at least one term!"),
             .err.range = nodes.data[0].range,
         };
@@ -731,14 +731,14 @@ MacroResult thread_macro(RawTreePiList nodes) {
         RawTree current = nodes.data[i];
         if (current.type != RawBranch) {
             return (MacroResult) {
-                .result_type = Left,
+                .result_type = Err,
                 .err.message = mv_string("All terms in a thread after the first should be a composite term."),
                 .err.range = nodes.data[0].range,
             };
         }
         if (current.branch.nodes.len < 1) {
             return (MacroResult) {
-                .result_type = Left,
+                .result_type = Err,
                 .err.message = mv_string("All terms in a thread after the first should be a composite term with at least one component."),
                 .err.range = nodes.data[0].range,
             };
@@ -759,7 +759,7 @@ MacroResult thread_macro(RawTreePiList nodes) {
     }
 
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term = current_node,
     };
 }
@@ -773,7 +773,7 @@ void build_thread_macro(PiType* type, Assembler* ass, PiAllocator* pia,  Allocat
 MacroResult thread_end_macro(RawTreePiList nodes) {
     if (nodes.len < 2) {
         return (MacroResult) {
-            .result_type = Left,
+            .result_type = Err,
             .err.message = mv_string("Malformed threading macro (->>): expected at least one term!"),
             .err.range = nodes.data[0].range,
         };
@@ -785,14 +785,14 @@ MacroResult thread_end_macro(RawTreePiList nodes) {
         RawTree current = nodes.data[i];
         if (current.type != RawBranch) {
             return (MacroResult) {
-                .result_type = Left,
+                .result_type = Err,
                 .err.message = mv_string("All terms in a thread after the first should be a composite term."),
                 .err.range = nodes.data[0].range,
             };
         }
         if (current.branch.nodes.len < 1) {
             return (MacroResult) {
-                .result_type = Left,
+                .result_type = Err,
                 .err.message = mv_string("All terms in a thread after the first should be a composite term with at least one component."),
                 .err.range = nodes.data[0].range,
             };
@@ -813,7 +813,7 @@ MacroResult thread_end_macro(RawTreePiList nodes) {
     }
 
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term = current_node,
     };
 }
@@ -827,7 +827,7 @@ void build_thread_end_macro(PiType* type, Assembler* ass, PiAllocator* pia,  All
 MacroResult fold_macro(RawTreePiList nodes) {
     if (nodes.len < 3) {
         return (MacroResult) {
-            .result_type = Left,
+            .result_type = Err,
             .err.message = mv_string("Malformed fold macro ` expected at least two terms!"),
             .err.range = nodes.data[0].range,
         };
@@ -852,7 +852,7 @@ MacroResult fold_macro(RawTreePiList nodes) {
     }
 
     return (MacroResult) {
-        .result_type = Right,
+        .result_type = Ok,
         .term = rhs,
     };
 }

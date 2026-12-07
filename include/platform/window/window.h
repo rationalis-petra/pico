@@ -19,12 +19,24 @@ void pl_destroy_window(PlWindow* window);
 
 bool pl_window_should_close(PlWindow* window);
 
+typedef enum {
+    WindowCursorNormal,
+    WindowCursorConfined,
+    WindowCursorCaptured,
+} WindowCursorMode;
+
+// Normal leaves the pointer unchanged; Confined keeps it in the client area;
+// Captured hides and locks it while reporting unbounded pointer-delta events.
+void pl_set_cursor_mode(PlWindow* window, WindowCursorMode mode);
+
 typedef enum : uint64_t {
     WindowResized,
     KeyEvent,
     ModifierKeyEvent,
     KeymapChanged,
     PointerMove,
+    PointerButton,
+    PointerDelta,
 } MessageType;
 
 typedef struct {
@@ -53,8 +65,18 @@ typedef struct {
 
 typedef struct {
     PointerPos new_pos;
-    // MousePos delta_pos;
+    PointerPos center_pos;
 } PointerMoveEvent;
+
+typedef struct {
+    uint32_t button;
+    bool pressed;
+} PointerButtonEvent;
+
+typedef struct {
+    float dx;
+    float dy;
+} PointerDeltaEvent;
 
 typedef struct KeyMap KeyMap;
 typedef struct KeyboardState KeyboardState;
@@ -67,6 +89,8 @@ typedef struct {
         ModifierKeyEventData mod_event;
         KeyMap* keymap;
         PointerMoveEvent pointer_move;
+        PointerButtonEvent pointer_button;
+        PointerDeltaEvent pointer_delta;
     };
 } WinMessage;
 

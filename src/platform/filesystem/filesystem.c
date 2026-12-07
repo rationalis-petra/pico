@@ -455,10 +455,12 @@ RecordResult copy_file(String source, String dest) {
     }
     off_t copied = 0;
     while (result.type == Ok && copied < file_stat.st_size) {
-        ssize_t written = sendfile(output, input, &copied, SSIZE_MAX);
-        copied += written;
+        size_t remaining = (size_t)(file_stat.st_size - copied);
+        ssize_t written = sendfile(output, input, &copied, remaining);
         if (written == -1) {
             result = (RecordResult) {.type = Err, .error = get_record_error_code()};
+        } else {
+            copied += written;
         }
     }
     close(input);

@@ -82,7 +82,7 @@ CType mk_syntax_ctype(PiAllocator* pia) {
 CType mk_macro_result_ctype(PiAllocator* pia) {
     CType macro_error = mk_struct_ctype(pia, 2, "message", mk_string_ctype(pia), "range", mk_range_ctype(pia));
 
-    CType union_ctype = mk_union_ctype(pia, 2, "left", macro_error, "right", mk_syntax_ctype(pia));
+    CType union_ctype = mk_union_ctype(pia, 2, "ok", mk_syntax_ctype(pia), "err", macro_error);
 
     // Enum [:left (Pair message range)] [:right Syntax]
 
@@ -268,7 +268,7 @@ void add_gen_module(Assembler* ass, Module* meta, RegionAllocator* region) {
 
         delete_pi_type_p(typep, &pia);
 
-        typep = mk_type_app(&pia, get_either_type(), copy_pi_type_p(macro_error_type, &pia), copy_pi_type_p(syntax_type, &pia));
+        typep = mk_type_app(&pia, get_result_type(), copy_pi_type_p(syntax_type, &pia), copy_pi_type_p(macro_error_type, &pia));
         name = string_to_name(mv_string("MacroResult"));
         add_def(module, name, type, &typep, null_segments, NULL);
         e = get_def_internal(name, module);

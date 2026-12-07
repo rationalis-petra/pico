@@ -152,6 +152,24 @@ void run_pico_eval_values_tests(TestLog *log, Module* module, Environment* env, 
         TEST_EQ("(SE:simple 1086 -200)");
     }
 
+    if (test_start(log, mv_string("enum-sized"))) {
+        RUN("(def SZ Enum 8 :zero :one :two :three)");
+        uint8_t expected = 2;
+        TEST_EQ("SZ:two");
+    }
+
+    typedef struct {
+        uint8_t tag;
+        int32_t x;
+        int32_t y;
+    } SizedValueEnum;
+
+    if (test_start(log, mv_string("enum-sized-value"))) {
+        RUN("(def SZV Enum 8 [:value I32 I32])");
+        SizedValueEnum expected = (SizedValueEnum) {.tag = 0, .x = 1287, .y = -1838};
+        TEST_EQ("(SZV:value 1287 -1838)");
+    }
+
     if (test_start(log, mv_string("match-simple"))) {
         RUN("(def SE Enum [:simple I32 I32])");
         int32_t expected = 886;

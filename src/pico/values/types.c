@@ -920,7 +920,7 @@ Document* pretty_type_internal(PiType* type, PrettyTypeParams ctx, Allocator* a)
             push_ptr(fname, &var_nodes);
             Document* var_doc;
             if (ty_nodes.len != 0) {
-                Document* ptypes = mv_sep_doc(ty_nodes, a);
+                Document* ptypes = mv_nest_doc(2, mv_sep_doc(ty_nodes, a), a);
                 push_ptr(ptypes, &var_nodes);
                 var_doc = mv_group_doc(mk_paren_doc("[", "]",mv_sep_doc(var_nodes, a), a), a);
             } else {
@@ -1725,6 +1725,9 @@ bool is_narrower(PiType *wide, PiType *narrow) {
     // Any int can narrow to a bool
     if (n == Bool && w <= UInt_64) return true;
 
+    // Any int can narrow to a float
+    if ((n == Float_32 || n == Float_64) && w <= UInt_64) return true;
+
     // If n and w are either both signed, or both unsigned, 
     // then narrowing is a matter of if n <= w
     if (Int_8 <= n && n <= Int_64 && Int_8 <= w && w <= Int_64)
@@ -1732,15 +1735,16 @@ bool is_narrower(PiType *wide, PiType *narrow) {
     if (UInt_8 <= n && n <= UInt_64 && UInt_8 <= w && w <= UInt_64)
         return n < w;
 
-    // if n is unsigned and w is signed, then any cast is a narrow,
+    // If n is unsigned and w is signed, then any cast is a narrow,
     // as we always loose sign information
     if (UInt_8 <= n && n <= UInt_64 && Int_8 <= w && w <= Int_64)
         return true;
 
-    // if n is signed and w is unsigned, then a cast is a narrow
+    // If n is signed and w is unsigned, then a cast is a narrow
     // if size(n) <= size(w)
     if (Int_8 <= n && n <= Int_64 && UInt_8 <= w && w <= UInt_64)
         return (n & 0b11) <= (w & 0b11);
+
 
     // Default to false
     return false;

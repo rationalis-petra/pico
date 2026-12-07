@@ -105,7 +105,12 @@ typedef enum : uint64_t {
     XMM64_M64   = 0b100000000000000000000000000000,
     M64_XMM64   = 0b1000000000000000000000000000000,
     XMM32_XMM64 = 0b10000000000000000000000000000000,
-    XMM32_M64   = 0b100000000000000000000000000000000,
+    XMM32_R32   = 0b100000000000000000000000000000000,
+    XMM32_R64   = 0b1000000000000000000000000000000000,
+    XMM64_R32   = 0b10000000000000000000000000000000000,
+    XMM64_R64   = 0b100000000000000000000000000000000000,
+    XMM64_M32   = 0b1000000000000000000000000000000000000,
+    XMM32_M64   = 0b10000000000000000000000000000000000000,
 } BinOpType; 
 
 struct Assembler {
@@ -395,6 +400,7 @@ typedef struct {
     CPUFeatureFlags flags;
     uint8_t mandatory_prefix;
     bool has_trailing_imm8;
+    bool rex_w_from_src_size;
 } BinaryOpTable;
 
 static BinaryOpTable binary_opcode_tables[Binary_Op_Count];
@@ -594,6 +600,26 @@ void build_binary_table() {
         .has_opcode_ext = false,
     };
     binary_table[bindex(Dest_Register, sz_32, Dest_Deref, sz_64)] = (BinaryTableEntry) {
+        .valid = true,
+        .use_size_override_prefix = false,
+        .use_rex_byte = false,
+        .use_modrm_byte = true,
+        .num_immediate_bytes = 0,
+        .order = RM,
+        .has_opcode_ext = false,
+    };
+
+    // r64, r/m32 (used by scalar integer-to-double conversions)
+    binary_table[bindex(Dest_Register, sz_64, Dest_Register, sz_32)] = (BinaryTableEntry) {
+        .valid = true,
+        .use_size_override_prefix = false,
+        .use_rex_byte = false,
+        .use_modrm_byte = true,
+        .num_immediate_bytes = 0,
+        .order = RM,
+        .has_opcode_ext = false,
+    };
+    binary_table[bindex(Dest_Register, sz_64, Dest_Deref, sz_32)] = (BinaryTableEntry) {
         .valid = true,
         .use_size_override_prefix = false,
         .use_rex_byte = false,
@@ -1231,6 +1257,40 @@ void build_binary_opcode_tables() {
             .flags = SSE,
         };
     }
+
+    {   // Convert signed integer to scalar single-precision.
+        static uint64_t sup = XMM32_R32 | XMM32_R64 | XMM32_M32 | XMM32_M64;
+        static BinOpBytes ops[4];
+        add_op2(0x0F, 0x2A, XMM32_R32, sup, ops);
+        add_op2(0x0F, 0x2A, XMM32_R64, sup, ops);
+        add_op2(0x0F, 0x2A, XMM32_M32, sup, ops);
+        add_op2(0x0F, 0x2A, XMM32_M64, sup, ops);
+
+        binary_opcode_tables[CvtSI2SS] = (BinaryOpTable) {
+            .supported = sup,
+            .entries = ops,
+            .flags = SSE,
+            .mandatory_prefix = 0xF3,
+            .rex_w_from_src_size = true,
+        };
+    }
+
+    {   // Convert signed integer to scalar double-precision.
+        static uint64_t sup = XMM64_R32 | XMM64_R64 | XMM64_M32 | XMM64_M64;
+        static BinOpBytes ops[4];
+        add_op2(0x0F, 0x2A, XMM64_R32, sup, ops);
+        add_op2(0x0F, 0x2A, XMM64_R64, sup, ops);
+        add_op2(0x0F, 0x2A, XMM64_M32, sup, ops);
+        add_op2(0x0F, 0x2A, XMM64_M64, sup, ops);
+
+        binary_opcode_tables[CvtSI2SD] = (BinaryOpTable) {
+            .supported = sup,
+            .entries = ops,
+            .flags = SSE,
+            .mandatory_prefix = 0xF2,
+            .rex_w_from_src_size = true,
+        };
+    }
 }
 
 uint8_t modrm_rm(uint8_t reg_bits)  { return (reg_bits & 0b111); }
@@ -1279,6 +1339,14 @@ BinOpBytes lookup_binop_bytes(BinaryOp op, Location dest, Location src, Allocato
                   goto report_error;
               }
                   
+          } else if (src.type == Dest_Register) {
+              if (src.sz == sz_32) {
+                  type = dest.sz == sz_32 ? XMM32_R32 : XMM64_R32;
+              } else if (src.sz == sz_64) {
+                  type = dest.sz == sz_32 ? XMM32_R64 : XMM64_R64;
+              } else {
+                  goto report_error;
+              }
           } else if (src.type == Dest_Deref) {
               if (src.sz == dest.sz) {
                   if (src.sz == sz_32) {
@@ -1290,6 +1358,8 @@ BinOpBytes lookup_binop_bytes(BinaryOp op, Location dest, Location src, Allocato
                   }
               } else if (src.sz == sz_64 && dest.sz == sz_32) {
                   type = XMM32_M64;
+              } else if (src.sz == sz_32 && dest.sz == sz_64) {
+                  type = XMM64_M32;
               } else {
                   goto report_error;
               }
@@ -1469,6 +1539,10 @@ static AsmResult build_binary_op_internal(BinaryOp op, Location dest, Location s
     }
 
     uint8_t rex_byte = be.init_rex_byte;
+    if (op_table.rex_w_from_src_size && src.sz == sz_64) {
+        rex_byte |= 0b01001000;
+        be.use_rex_byte = true;
+    }
     uint8_t opcode_byte = 0;
     uint8_t modrm_byte = 0;
 
@@ -2409,7 +2483,7 @@ Document* pretty_binary_op(BinaryOp op, Allocator* a) {
         "And", "Or", "Xor", "SHL", "SHR", "XCHG",
         "Mov", "MovSS", "MovSD", "MovZx", "LEA", 
         "CMovE", "CMovB", "CMovA", "CMovL", "CMovG",
-        "CvtSD2SS"
+        "CvtSD2SS", "CvtSI2SS", "CvtSI2SD",
     };
     if (op >= Binary_Op_Count) {
         return mk_cstr_doc("<Invalid BinOp>", a);
