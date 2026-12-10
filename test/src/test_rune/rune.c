@@ -9,9 +9,12 @@
 void run_rune_tests(TestLog* log, Allocator* a) {
     RegionAllocator* region = make_region_allocator(4096, true, a);
     RuneEnv* env = mk_rune_env(a);
-    populate_std_builtins(env);
 
     if (suite_start(log, mv_string("rune"))) {
+        if (suite_setup(log)) {
+            populate_std_builtins(env);
+        }
+
         if (suite_start(log, mv_string("eval"))) {
             run_rune_eval_tests(log, env, region);
             suite_end(log);

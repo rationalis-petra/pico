@@ -432,7 +432,21 @@ void run_pico_eval_polymorphic_tests(TestLog *log, Module* module, Environment* 
     // 
     // -----------------------------------------------------
 
-    if (test_start(log, mv_string("variable-variant-2"))) {
+    if (test_start(log, mv_string("variable-match-to-static"))) {
+        RUN("(def Maybe Family [A] Enum :none [:some A])");
+        bool expected = true;
+        RUN("(def is-some all [A] proc [(val Maybe A)] match val [:none :false] [[:some _] :true])");
+        TEST_EQ("(is-some {I64} (:some 916213))");
+    }
+
+    if (test_start(log, mv_string("variable-match-with-8-bit-tag"))) {
+        RUN("(def Maybe Family [A] Enum 8 :none [:some A])");
+        bool expected = true;
+        RUN("(def is-some all [A] proc [(val Maybe A)] match val [:none :false] [[:some _] :true])");
+        TEST_EQ("(is-some {I64} (:some 916213))");
+    }
+
+    if (test_start(log, mv_string("variable-match-higher-order-proc"))) {
         RUN("(def Either Family [A B] Enum [:lhs A] [:rhs B])");
         int64_t expected = 916213;
         RUN("(def reduce all [A B C] proc [(v (Either A B)) (f (Proc [A] C)) (g (Proc [B] C))] match v [[:lhs x] f x] [[:rhs x] g x])");

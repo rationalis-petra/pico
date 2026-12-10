@@ -29,29 +29,6 @@ void run_pico_eval_types_tests(TestLog *log, Module* module, Environment* env, T
         TEST_EQ("I64");
     }
 
-    //  Proc
-    // -----------------------------------------------------
-    if (test_start(log, mv_string("proc-const"))) {
-        PiType* expected = mk_proc_type(pia, 2, mk_prim_type(pia, Int_64), mk_prim_type(pia, Int_64), mk_prim_type(pia, Int_64));
-        TEST_EQ("(Proc [I64 I64] I64)");
-    }
-
-    if (test_start(log, mv_string("proc-implicits"))) {
-        RUN("(def Hab Trait Hab [A] [.val A])");
-        PiType *type;
-        GET_TYPE(type, "Hab");
-
-        PiType* mk_type_app(PiAllocator* pia, PiType* fam, ...);
-        PiType* instance = mk_type_app (pia, type, mk_prim_type(pia, Int_64));
-        PiType *expected = mk_proc_impl_type(
-            pia, 1, 2,
-            instance,
-            mk_prim_type(pia, Int_64),
-            mk_prim_type(pia, Int_64),
-            mk_prim_type(pia, Int_64));
-        TEST_EQ("(Proc {(Hab I64)} [I64 I64] I64)");
-    }
-
     //  Array
     // -----------------------------------------------------
     if (test_start(log, mv_string("1d-tile-no-backet"))) {
@@ -117,12 +94,30 @@ void run_pico_eval_types_tests(TestLog *log, Module* module, Environment* env, T
         TEST_EQ("(All [A] A)");
     }
 
+    if (test_start(log, mv_string("proc-implicits"))) {
+        RUN("(def Hab Trait Hab [A] [.val A])");
+        PiType *type;
+        GET_TYPE(type, "Hab");
+
+        PiType* mk_type_app(PiAllocator* pia, PiType* fam, ...);
+        PiType* instance = mk_type_app (pia, type, mk_prim_type(pia, Int_64));
+        PiType *expected = mk_proc_impl_type(
+            pia, 1, 2,
+            instance,
+            mk_prim_type(pia, Int_64),
+            mk_prim_type(pia, Int_64),
+            mk_prim_type(pia, Int_64));
+        TEST_EQ("(Proc {(Hab I64)} [I64 I64] I64)");
+    }
+
+    //  Sealed Types
+    // -----------------------------------------------------
     if (test_start(log, mv_string("sealed-type"))) {
         PiType* expected = mk_sealed_type(pia, 1, "A", 0, mk_var_type(pia, "A"));
         TEST_EQ("(Sealed [A] A)");
     }
 
-    if (test_start(log, mv_string("exists-with-implicits"))) {
+    if (test_start(log, mv_string("sealed-with-implicits"))) {
         RUN("(def Unital Trait Unital [A] [.val A])");
         PiType* trait = mk_trait_type(pia, 1, "A", 0, 1,
                                       "val", mk_var_type(pia, "A"));

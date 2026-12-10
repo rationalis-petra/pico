@@ -2382,7 +2382,7 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 AsmResult out;
                 if (!clause.is_wildcard)  {
                     LocationSize sz = tag_size_sz(enum_type->enumeration.tag_size);
-                    build_binary_op(Cmp, rref8(VSTACK_HEAD, 0, sz), imm32(clause.tag), ass, a, point);
+                    build_binary_op(Cmp, rref8(VSTACK_HEAD, 0, sz), imma(clause.tag), ass, a, point);
                     out = build_unary_op(JE, imm32(0), ass, a, point);
                 } else {
                     out = build_unary_op(JMP, imm32(0), ass, a, point);
@@ -2421,16 +2421,34 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 // ------------------
                 // At this point, it is known that the value within the enum is
                 // on the variable stack, so we need to unpack the member(s)
-                // individually before binding them
-                // 
-                // We employ a strategy of using the pointer to this value on
-                // the variable stack, and destrictively writing the value to be
-                // copied out. The first step here is adding 8 to account for
-                // the tag, which is not bound.
-                int64_t current_val_offset = get_stack_head(env);
-                build_binary_op(Add, rref8(RSP, 0, sz_64), imm8(ADDRESS_SIZE), ass, a, point);
+                // individually before binding them.
+                //
+                // At this point, the stacks look like:
+                //  Static Stack   │  Variable Stack
+                // ────────────────┼──────────────────
+                //      ...        │     ...
+                //      ...        │     val2
+                //   <val ptr> ────│─┐   val1
+                //                 │ └─→ tag
+                //                 │
+                //                 │
+                //                 │
+                // What we do is progressively update <val ptr> to point to
+                // val1, val2, ..., writing those values out to the static
+                // stack. If val1 is a variable value, then we just push the
+                // current value of <val ptr> on the static stack, otherwise if
+                // it is static then we fully copy it out.
+                int64_t current_val_ptr_offset = get_stack_head(env);
+
+                // The first step is adding the tag size to <val ptr> so that it
+                // points to val 1. We don't worry about alignment here, because
+                // aligning the <val ptr> to the current value is done in the
+                // loop as the first thing each iteration.
+                size_t tag_size = enum_type->enumeration.tag_size / 8;
+                build_binary_op(Add, rref8(RSP, 0, sz_64), imm8(tag_size), ass, a, point);
 
                 BindingArray vars = mk_binding_array(variant_types.len, a);
+                size_t binding_size = 0;
                 for (size_t i = 0; i < variant_types.len; i++) {
                     PiType* ty = variant_types.data[i];
 
@@ -2445,13 +2463,14 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
 
                         // TODO (BUG): account for alignment
                         build_binary_op(Sub, reg(RSP, sz_64), imm8(ADDRESS_SIZE), ass, a, point);
-                        build_binary_op(Mov, reg(RCX, sz_64), rref8(RBP, current_val_offset, sz_64), ass, a, point);
+                        build_binary_op(Mov, reg(RCX, sz_64), rref8(RBP, current_val_ptr_offset, sz_64), ass, a, point);
                         build_binary_op(Mov, rref8(RSP, 0, sz_64), reg(RCX, sz_64), ass, a, point);
                         data_stack_grow(env, ADDRESS_SIZE);
+                        binding_size += ADDRESS_SIZE;
 
                         if (i + 1 != variant_types.len) {
                             generate_size_of(RAX, ty, env, ass, a, point);
-                            build_binary_op(Add, rref8(RBP, current_val_offset, sz_64), reg(RAX, sz_64), ass, a, point);
+                            build_binary_op(Add, rref8(RBP, current_val_ptr_offset, sz_64), reg(RAX, sz_64), ass, a, point);
                         }
 
                     } else {
@@ -2466,12 +2485,14 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
 
                         build_binary_op(Sub, reg(RSP, sz_64), imma(arg_sz), ass, a, point);
                         data_stack_grow(env, arg_sz);
+                        binding_size += arg_sz;
 
-                        // Push the value onto the stack - perform a monomorphic stack
+                        // Push the value onto the stack - perform a monomorphic stack copy
+                        // TODO (bug) there is no copy here? polymorphic match may bind
+                        // garbage data?
                     }
                 }
-                size_t tagsize = enum_type->enumeration.tag_size / 8;
-                address_bind_enum_vars(vars, tagsize, true, env);
+                address_bind_enum_vars(vars, tag_size, true, env);
 
                 generate_i(clause.body, env, ictx);
                 if (is_variable_in(type, env)) {
@@ -2486,6 +2507,8 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 push_u64(out.backlink, &body_refs);
 
                 address_unbind_enum_vars(env);
+                build_binary_op(Add, reg(RSP, sz_64), imma(binding_size), ass, a, point);
+                data_stack_grow(env, binding_size);
             }
 
             // Finally, backlink all jumps from the bodies to the end.
@@ -2524,9 +2547,9 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
                 build_binary_op(Mov, reg(VSTACK_HEAD, sz_64), rref8(RBP, var_head_offset, sz_64), ass, a, point);
 
                 // Move the value up the stack 
-                size_t val_sz = pi_size_of(*type);
+                size_t val_sz = pi_stack_size_of(*type);
                 size_t mov_offset = (var_head_offset + ADDRESS_SIZE) - current_head_offset - val_sz;
-                generate_stack_move(val_sz, 0, val_sz, ass, a, point);
+                generate_stack_move(mov_offset, 0, val_sz, ass, a, point);
 
                 // Pop intermediate data stack contents
                 build_binary_op(Add, reg(RSP, sz_64), imm32(mov_offset), ass, a, point);
@@ -4297,7 +4320,7 @@ void generate_deferred_proc(ProcDefer deferred, AddressEnv* env, InternalContext
         build_binary_op(Mov, reg(RBX, sz_64), rref8(RBP, 24, sz_64), ass, a, point);
         build_binary_op(Mov, reg(VSTACK_HEAD, sz_64), rref8(RBP, 16, sz_64), ass, a, point);
         if (!syn.procedure.preserve_dyn_memory) {
-          build_binary_op(Mov, reg(DMEM_REGISTER, sz_64), rref8(RBP, 8, sz_64), ass, a, point);
+            build_binary_op(Mov, reg(DMEM_REGISTER, sz_64), rref8(RBP, 8, sz_64), ass, a, point);
         }
         build_binary_op(Mov, reg(RBP, sz_64), rref8(RBP, 0, sz_64), ass, a, point);
 

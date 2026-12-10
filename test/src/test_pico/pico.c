@@ -17,12 +17,14 @@
 static int initialized = 0;
 void run_pico_tests(TestLog* log, Allocator* a) {
     Allocator* stdalloc = get_std_allocator();
-    Allocator exec = mk_executable_allocator(stdalloc);
-    RegionAllocator* region = make_region_allocator(16384, true, stdalloc);
 
+    RegionAllocator* region;
+    Allocator exec = {};
     Target target = {};
     Package* base = NULL;
     if (suite_setup(log)) {
+        region = make_region_allocator(16384, true, stdalloc);
+        exec =  mk_executable_allocator(stdalloc);;
         base = get_base_package();
         if (initialized == 0) {
             RegionAllocator* subregion = make_subregion(region); 
@@ -50,21 +52,30 @@ void run_pico_tests(TestLog* log, Allocator* a) {
     }
 
     if (suite_start(log, mv_string("parse"))) {
-        RegionAllocator* subregion = make_subregion(region);
+        RegionAllocator* subregion = {};
+        if (suite_setup(log)) {
+            subregion = make_subregion(region);
+        }
         run_pico_parse_tests(log, subregion);
         release_subregion(subregion);
         suite_end(log);
     }
 
     if (suite_start(log, mv_string("typecheck"))) {
-        RegionAllocator* subregion = make_subregion(region);
+        RegionAllocator* subregion = {};
+        if (suite_setup(log)) {
+            subregion = make_subregion(region);
+        }
         run_pico_typecheck_tests(log, target, subregion);
         release_subregion(subregion);
         suite_end(log);
     }
 
     if (suite_start(log, mv_string("eval"))) {
-        RegionAllocator* subregion = make_subregion(region);
+        RegionAllocator* subregion = {};
+        if (suite_setup(log)) {
+            subregion = make_subregion(region);
+        }
         run_pico_eval_tests(log, target, subregion);
         release_subregion(subregion);
         suite_end(log);

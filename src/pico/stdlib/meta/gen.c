@@ -141,6 +141,20 @@ void build_get_range_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocato
     convert_c_fn(get_raw_range, &fn_ctype, type, ass, a, point); 
 }
 
+Range get_terms_range(RawTreePiList terms) {
+    return (Range) {
+        .start = terms.data[0].range.start,
+        .end = terms.data[terms.len - 1].range.end,
+    };
+}
+
+void build_get_terms_range_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+    // Proc type
+    CType fn_ctype = mk_fn_ctype(pia, 1, "terms", mk_list_ctype(pia), mk_range_ctype(pia));
+
+    convert_c_fn(get_terms_range, &fn_ctype, type, ass, a, point); 
+}
+
 void add_gen_module(Assembler* ass, Module* meta, RegionAllocator* region) {
     Allocator ra = ra_to_gpa(region);
     Imports imports = (Imports) {
@@ -329,6 +343,14 @@ void add_gen_module(Assembler* ass, Module* meta, RegionAllocator* region) {
     typep = mk_proc_type(&pia, 1, get_syntax_type(), copy_pi_type_p(range_type, &pia));
     build_get_range_fn(typep, ass, &pia, &ra, &point);
     name = string_to_name(mv_string("get-range"));
+    fn_segments.code = get_instructions(ass);
+    prepped = prep_target(module, fn_segments, ass, NULL);
+    add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
+    clear_assembler(ass);
+
+    typep = mk_proc_type(&pia, 1, mk_type_app(&pia, get_list_type(), get_syntax_type()), copy_pi_type_p(range_type, &pia));
+    build_get_terms_range_fn(typep, ass, &pia, &ra, &point);
+    name = string_to_name(mv_string("get-terms-range"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);

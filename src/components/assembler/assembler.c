@@ -744,7 +744,7 @@ void build_binary_table() {
         .has_opcode_ext = false,
     };
 
-    // r8, imm8
+    // r/m8, imm8
     binary_table[bindex(Dest_Register, sz_8, Dest_Immediate, sz_8)] = (BinaryTableEntry){
         .valid = true,
         .use_size_override_prefix = false,
@@ -753,7 +753,7 @@ void build_binary_table() {
         .use_modrm_byte = true,
         .num_immediate_bytes = 1,
         .order = MI,
-        .has_opcode_ext = false,
+        .has_opcode_ext = true,
     };
     binary_table[bindex(Dest_Deref, sz_8, Dest_Immediate, sz_8)] = (BinaryTableEntry){
         .valid = true,
@@ -764,7 +764,6 @@ void build_binary_table() {
         .order = MI,
         .has_opcode_ext = true,
     };
-
 }
 
 void add_op_ext(uint8_t op, uint8_t ext, BinOpType type, uint32_t supported, BinOpBytes* ops) {
@@ -851,7 +850,8 @@ void build_binary_opcode_tables() {
     }
 
     {   // Cmp Operation. Source - Intel Manual Vol 2. p1407
-        static uint64_t sup = RM64_Imm8 | RM64_Imm32 | RM64_R64 | R64_RM64 | R32_RM32 | RM32_Imm32 | R16_RM16 | R8_RM8 | RM8_Imm8;
+      static uint64_t sup = RM64_Imm8 | RM64_Imm32 | RM64_R64 | R64_RM64 |
+                            R32_RM32 | RM32_Imm32 | R16_RM16 | R8_RM8 | RM8_Imm8;
         static BinOpBytes ops[9];
         add_op_ext(0x83, 0x7, RM64_Imm8, sup, ops);
         add_op_ext(0x81, 0x7, RM64_Imm32, sup, ops);
@@ -863,7 +863,7 @@ void build_binary_opcode_tables() {
         add_op(0x81, RM32_Imm32, sup, ops);
         add_op(0x3B, R16_RM16, sup, ops);
         add_op(0x3A, R8_RM8, sup, ops);
-        add_op(0x80, RM8_Imm8, sup, ops);
+        add_op_ext(0x80, 0x7, RM8_Imm8, sup, ops);
         binary_opcode_tables[Cmp] = (BinaryOpTable) {
             .supported = sup,
             .entries = ops,
@@ -1625,14 +1625,20 @@ static AsmResult build_binary_op_internal(BinaryOp op, Location dest, Location s
             break;
             
         case Dest_Deref:
-            if (rm_loc.disp_sz == 0)  {
+            // 00 Means just deref, no offset
+            // as a slight (binary size) optimization, we can also shortcut and
+            // set 8 bit offsets where the offset is 0 to instead have no
+            // offset, to avoid storing the 0. This is only valid if the
+            // register code is not 101 (RBP/R13), as in those SPECIFIC
+            // circumstances, then it is instead RIP-relative addressing.
+            if (rm_loc.disp_sz == 0 ||
+                (rm_loc.disp_sz == 1 && rm_loc.disp_bytes[0] == 0 && ((rm_loc.reg & 0b111) != 0b101))) {
                 modrm_byte |= modrm_mod(0b00);
             }
             else if (rm_loc.disp_sz == 1)  {
                 modrm_byte |= modrm_mod(0b01);
                 num_disp_bytes = 1;
                 disp_bytes[0] = rm_loc.disp_bytes[0];
-
             } else if (rm_loc.disp_sz == 4) {
                 if (rm_loc.reg != RIP) {
                     modrm_byte |= modrm_mod(0b10);

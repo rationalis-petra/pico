@@ -45,4 +45,8 @@ void add_maybe_module(Target target, Module *data, RegionAllocator* region) {
     const char *mk_maybe_type =
         "(def Maybe Family [A] Enum [:none] [:some A])";
     compile_toplevel(mk_maybe_type, module, target, &point, &pi_point, region);
+
+    const char *is_some =
+        "(def is-some all [A] proc [(val Maybe A)] match val [:none :false] [[:some _] :true])";
+    compile_toplevel(is_some, module, target, &point, &pi_point, region);
 }
