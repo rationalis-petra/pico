@@ -39,7 +39,7 @@ static AudioDevicesResult relic_get_audio_devices(PiAllocator* pia) {
 
 static void build_get_audio_devices_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 1,
-                                 mk_allocator_ctype(pia),
+                                 "allocator", mk_allocator_ctype(pia),
                                  mk_result_ctype(pia, mk_slice_ctype(pia),
                                                  mk_primint_ctype((CPrimInt){CInt, Unsigned})));
 
@@ -252,7 +252,7 @@ static void build_audio_begin_write_fn(PiType* type, Assembler* ass, PiAllocator
                                  "samples", data);
     CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "stream", mk_voidptr_ctype(pia),
-                                 mk_primint_ctype((CPrimInt){CInt, Unsigned}),
+                                 "frames", mk_primint_ctype((CPrimInt){CInt, Unsigned}),
                                  mk_option_ctype(pia, span));
 
     convert_c_fn(audio_begin_write, &fn_ctype, type, ass, a, point); 
@@ -263,7 +263,7 @@ static void build_audio_begin_write_fn(PiType* type, Assembler* ass, PiAllocator
 static void build_audio_commit_write_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "stream", mk_voidptr_ctype(pia),
-                                 mk_primint_ctype((CPrimInt){CInt, Unsigned}),
+                                 "frames", mk_primint_ctype((CPrimInt){CInt, Unsigned}),
                                  mk_result_ctype(pia, (CType){.sort = CSVoid}, mk_primint_ctype((CPrimInt){CInt, Unsigned})));
 
     convert_c_fn(audio_commit_write, &fn_ctype, type, ass, a, point); 
@@ -302,7 +302,7 @@ static void build_audio_begin_read_fn(PiType* type, Assembler* ass, PiAllocator*
                                  "samples", data);
     CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "stream", mk_voidptr_ctype(pia),
-                                 mk_primint_ctype((CPrimInt){CInt, Unsigned}),
+                                 "frames", mk_primint_ctype((CPrimInt){CInt, Unsigned}),
                                  mk_option_ctype(pia, span));
 
     convert_c_fn(audio_begin_read, &fn_ctype, type, ass, a, point); 
@@ -313,7 +313,7 @@ static void build_audio_begin_read_fn(PiType* type, Assembler* ass, PiAllocator*
 static void build_audio_commit_read_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 2,
                                  "stream", mk_voidptr_ctype(pia),
-                                 mk_primint_ctype((CPrimInt){CInt, Unsigned}),
+                                 "frames", mk_primint_ctype((CPrimInt){CInt, Unsigned}),
                                  mk_result_ctype(pia, (CType){.sort = CSVoid}, mk_primint_ctype((CPrimInt){CInt, Unsigned})));
 
     convert_c_fn(audio_commit_read, &fn_ctype, type, ass, a, point); 
