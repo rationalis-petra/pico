@@ -2,13 +2,13 @@
 #ifdef WINDOW_SYSTEM
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
-void retire_swapchain(HdSwapchain* swapchain);
-void wait_present_context(HdLogicalDevice* device, HdPresentContext* context);
+void retire_swapchain(GpuSwapchain* swapchain);
+void wait_present_context(GpuLogicalDevice* device, GpuPresentContext* context);
 
-VkResult create_window_surface(struct PlWindow *window, HdInstance* instance, VkSurfaceKHR* out) {
+VkResult create_window_surface(struct PlWindow *window, GpuInstance* instance, VkSurfaceKHR* out) {
 #if (OS_FAMILY == UNIX) && (WINDOW_SYSTEM == 1)
     VkXlibSurfaceCreateInfoKHR create_info = (VkXlibSurfaceCreateInfoKHR){
         .sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR,
@@ -39,7 +39,7 @@ VkResult create_window_surface(struct PlWindow *window, HdInstance* instance, Vk
 #endif
 }
 
-static VkSurfaceFormatKHR choose_swap_surface_format(HdLogicalDevice* device, VkSurfaceKHR surface) {
+static VkSurfaceFormatKHR choose_swap_surface_format(GpuLogicalDevice* device, VkSurfaceKHR surface) {
     uint32_t num_formats;
     vkGetPhysicalDeviceSurfaceFormatsKHR(device->physical_device->device,
                                          surface,
@@ -68,7 +68,7 @@ static uint32_t clamp(uint32_t val, uint32_t min, uint32_t max) {
     return val;
 }
 
-static VkExtent2D choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, HdExtent extent) {
+static VkExtent2D choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, GpuExtent extent) {
     if (capabilities.currentExtent.width != UINT32_MAX) {
         return capabilities.currentExtent;
     } else {
@@ -84,7 +84,7 @@ static VkExtent2D choose_swap_extent(VkSurfaceCapabilitiesKHR capabilities, HdEx
     }
 }
 
-void create_present_context(HdLogicalDevice* device, HdPresentContext* out) {
+void create_present_context(GpuLogicalDevice* device, GpuPresentContext* out) {
     // TODO: debug checks
     out->present_pending = false; 
     const VkSemaphoreCreateInfo semaphore_info = {
@@ -106,10 +106,10 @@ void create_present_context(HdLogicalDevice* device, HdPresentContext* out) {
         panic(mv_string("TODO: proper error handling in create_present_context"));
 }
 
-VkResult rebuild_swapchain(HdSwapchain* swapchain) {
+VkResult rebuild_swapchain(GpuSwapchain* swapchain) {
     // TODO: aaltonen's version requires a lot more checking/assertions...
     // probably want to add taht...
-    HdLogicalDevice* device = swapchain->device;
+    GpuLogicalDevice* device = swapchain->device;
     VkSurfaceKHR surface = swapchain->surface;
     // TODO: We do use check result here for 'correct' return values, but
     //       should make sure memory is cleaned up properly if/when that is the case.
@@ -127,7 +127,7 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
             surface_capabilities.maxImageCount : requested_image_count;
     }
 
-    HdExtent desired_extent = {
+    GpuExtent desired_extent = {
         .width = swapchain->window->width,
         .height = swapchain->window->height,
     };
@@ -170,7 +170,7 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
     result = vkGetSwapchainImagesKHR(device->device, vk_swapchain, &num_images, images);
     if (result != VK_SUCCESS) return result;
 
-    HdRenderView* render_views = swapchain->render_views ? swapchain->render_views : mem_alloc(sizeof(HdRenderView) * num_images, device->gpa);
+    GpuRenderView* render_views = swapchain->render_views ? swapchain->render_views : mem_alloc(sizeof(GpuRenderView) * num_images, device->gpa);
     for (size_t i = 0; i < num_images; i++) {
         VkImageViewCreateInfo view_info = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -186,7 +186,7 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
         VkImageView image_view;
         VkResult result = vkCreateImageView(device->device, &view_info, NULL, &image_view);
         if (result != VK_SUCCESS) return result;
-        render_views[i] = (HdRenderView) {
+        render_views[i] = (GpuRenderView) {
             .image_view = image_view,
             .extent.width = extent.width,
             .extent.height = extent.height,
@@ -194,9 +194,9 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
     }
 
 
-    HdPresentContext* present_contexts = swapchain->present_contexts;
+    GpuPresentContext* present_contexts = swapchain->present_contexts;
     if (present_contexts == NULL) {
-        present_contexts = mem_alloc(sizeof(HdPresentContext) * num_images, device->gpa);
+        present_contexts = mem_alloc(sizeof(GpuPresentContext) * num_images, device->gpa);
         for (size_t i = 0; i < num_images; i++) {
             create_present_context(device, &present_contexts[i]);
         }
@@ -206,7 +206,7 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
         initialized[i] = false;
     }
 
-    *swapchain = (HdSwapchain) {
+    *swapchain = (GpuSwapchain) {
         .swapchain = vk_swapchain,
         .window = swapchain->window,
         .surface = surface,
@@ -228,27 +228,27 @@ VkResult rebuild_swapchain(HdSwapchain* swapchain) {
     return VK_SUCCESS;
 }
 
-HdPtrResult create_swapchain(HdLogicalDevice* device, struct PlWindow* window) {
+GpuPtrResult create_swapchain(GpuLogicalDevice* device, struct PlWindow* window) {
     // TODO: check for present support on graphics queue
 
     if (window->render.claimed_by_cpu) {
-        return (HdPtrResult) {
+        return (GpuPtrResult) {
             .type = Err,
-            .error = HD_NOT_READY,
+            .error = GPU_NOT_READY,
         };
     }
 
     VkSurfaceKHR surface;
     VkResult result = create_window_surface(window, device->instance, &surface);
     if (result != VK_SUCCESS) {
-        return (HdPtrResult) {
+        return (GpuPtrResult) {
             .type = Err,
             .error = convert_error_type(result),
         };
     }
 
-    HdSwapchain* swapchain = mem_alloc(sizeof(HdSwapchain), device->gpa);
-    *swapchain = (HdSwapchain) {
+    GpuSwapchain* swapchain = mem_alloc(sizeof(GpuSwapchain), device->gpa);
+    *swapchain = (GpuSwapchain) {
         .swapchain = VK_NULL_HANDLE,
         .window = window,
         .surface = surface,
@@ -257,13 +257,13 @@ HdPtrResult create_swapchain(HdLogicalDevice* device, struct PlWindow* window) {
     result = rebuild_swapchain(swapchain);
     if (result == VK_SUCCESS) {
         push_ptr(swapchain, &device->swapchains);
-        window->render.claimed_by_hedron = true;
-        return (HdPtrResult) {
+        window->render.claimed_by_gpu = true;
+        return (GpuPtrResult) {
             .type = Ok,
             .val = swapchain,
         };
     } else {
-        return (HdPtrResult) {
+        return (GpuPtrResult) {
             .type = Err,
             .error = convert_error_type(result),
         };
@@ -271,8 +271,8 @@ HdPtrResult create_swapchain(HdLogicalDevice* device, struct PlWindow* window) {
 }
 
 //  Like destroy swapchain, but doesn't free memory, just releases resources.
-void retire_swapchain(HdSwapchain* swapchain) {
-    HdLogicalDevice* device = swapchain->device;
+void retire_swapchain(GpuSwapchain* swapchain) {
+    GpuLogicalDevice* device = swapchain->device;
     for (size_t i = 0; i < swapchain->num_images; i++) {
         wait_present_context(device, &swapchain->present_contexts[i]);
     }
@@ -282,8 +282,8 @@ void retire_swapchain(HdSwapchain* swapchain) {
     vkDestroySwapchainKHR(swapchain->device->device, swapchain->swapchain, NULL);
 }
 
-void destroy_swapchain(HdSwapchain* swapchain) {
-    HdLogicalDevice* device = swapchain->device;
+void destroy_swapchain(GpuSwapchain* swapchain) {
+    GpuLogicalDevice* device = swapchain->device;
     // IMPORTANT: wait untill all images are presented.
     retire_swapchain(swapchain);
     for (size_t i = 0; i < device->swapchains.len; i++) {
@@ -306,7 +306,7 @@ void destroy_swapchain(HdSwapchain* swapchain) {
     mem_free(swapchain, swapchain->device->gpa);
 }
 
-bool swapchain_surface_configuration_changed(HdSwapchain* swapchain) {
+bool swapchain_surface_configuration_changed(GpuSwapchain* swapchain) {
     VkSurfaceCapabilitiesKHR capabilities = {};
     VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(swapchain->device->physical_device->device, swapchain->surface, &capabilities);
     if (result != VK_SUCCESS) {
@@ -323,7 +323,7 @@ bool swapchain_surface_configuration_changed(HdSwapchain* swapchain) {
     //      choose_composite_alpha(capabilities.supportedCompositeAlpha) != swapchain.composite_alpha;
 }
 
-void wait_present_context(HdLogicalDevice* device, HdPresentContext* context) {
+void wait_present_context(GpuLogicalDevice* device, GpuPresentContext* context) {
     if (!context->present_pending)
         return;
     // TODO: debug layer
@@ -335,12 +335,12 @@ void wait_present_context(HdLogicalDevice* device, HdPresentContext* context) {
     //finish_present_context(context)
 }
 
-HdRenderView* next_frame(HdSwapchain* swapchain) {
+GpuRenderView* next_frame(GpuSwapchain* swapchain) {
     // TODO: handle errors appropriately, also loop on some errors (such as
     // swapchain out of date??)
-    HdLogicalDevice* device = swapchain->device;
+    GpuLogicalDevice* device = swapchain->device;
 
-    HdPresentContext* present_context = &swapchain->present_contexts[swapchain->next_present_context];
+    GpuPresentContext* present_context = &swapchain->present_contexts[swapchain->next_present_context];
     wait_present_context(device, present_context);
 
     while (true) {
@@ -371,15 +371,15 @@ HdRenderView* next_frame(HdSwapchain* swapchain) {
     }
 }
 
-void resize_notify(HdSwapchain* swapchain, HdExtent extent) {
+void resize_notify(GpuSwapchain* swapchain, GpuExtent extent) {
     swapchain->recreate_required = true;
 }
 
-void present(HdSwapchain* swapchain)  {
+void present(GpuSwapchain* swapchain)  {
     // TODO: debug layer
     //assert(swapchain.acquired && swapchain.ready_to_present && "Swapchain must be acquired and submitted before present");
 
-    HdPresentContext* ctx = &swapchain->present_contexts[swapchain->current_present];
+    GpuPresentContext* ctx = &swapchain->present_contexts[swapchain->current_present];
 
     const VkSwapchainPresentFenceInfoKHR fence_info = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_KHR,
@@ -397,7 +397,7 @@ void present(HdSwapchain* swapchain)  {
         .pImageIndices = &swapchain->current_image,
     };
 
-    HdLogicalDevice* device = swapchain->device;
+    GpuLogicalDevice* device = swapchain->device;
     const VkResult result = vkQueuePresentKHR(device->queue.queue, &present_info);
 
     // Update state tracking on this swapchain instance

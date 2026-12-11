@@ -46,7 +46,7 @@ void add_platform_module(Assembler* ass, Package* base, Allocator* default_alloc
 #endif
     
 #ifdef USE_VULKAN
-    add_hedron_module(ass, module, subregion); // Dependencies: window
+    add_gpu_module(ass, module, subregion); // Dependencies: window
     release_subregion(subregion);
 #endif
 }

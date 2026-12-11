@@ -46,7 +46,7 @@ endif
 ## Emit info and warnings
 ##-------------------------------------
 ifeq ($(HELP), YES)
-	DUMMY := $(info To enable or disable certain features and packages, such as Windowing or Hedron, please see the file 'default.config')
+	DUMMY := $(info To enable or disable certain features and packages, such as Windowing or the GPU System, please see the file 'default.config')
 	DUMMY := $(info To disable this message, set 'HELP=YES' to 'HELP=NO', or just delete the line entirely)
 endif
 
@@ -58,15 +58,16 @@ ifneq ($(shell echo -e "$(CURRENT_GCC_VERSION)\n$(MIN_GCC_VERSION)" | sort -V | 
 	DUMMY := $(warning GCC version is out of date - require at least $(MIN_GCC_VERSION) but have $(CURRENT_GCC_VERSION). It is very likely that the build will fail)
 endif
 
-ifeq ($(HEDRON), YES)
+ifeq ($(GPU_SYSTEM), YES)
   ifeq ($(OS), Windows_NT)
     ifeq ($(wildcard $(VULKAN_DIR)), )
-      DUMMY := $(warning Hedron is enabled and the Vulkan directory is set to $(VULKAN_DIR), which does not exist. Either disable Hedron or install the Vulkan SDK and point VULKAN_DIR at it)
+      DUMMY := $(warning GPU System is enabled and the Vulkan directory is set
+  to $(VULKAN_DIR), which does not exist. Either disable the system or install the Vulkan SDK and point VULKAN_DIR at it)
     endif
   endif
 
 else
-  undefine HEDRON
+  undefine GPU_SYSTEM
 endif
 
 ifeq ($(OS), Windows_NT)
@@ -77,11 +78,29 @@ else
   VULKAN_INCLUDE=
 endif
 
-ifdef HEDRON
+ifdef GPU_SYSTEM
     DEBUG_FLAGS := $(DEBUG_FLAGS) -DUSE_VULKAN $(VULKAN_INCLUDE)
     RELEASE_FLAGS := $(RELEASE_FLAGS) -DUSE_VULKAN $(VULKAN_INCLUDE)
     LINK_FLAGS := $(LINK_FLAGS) $(VULKAN_LINK)
 endif
+
+ifneq ($(AUDIO_SYSTEM), YES)
+  undefine AUDIO_SYSTEM
+endif
+
+ifeq ($(OS), Windows_NT)
+  AUDIO_LINK=
+  AUDIO_INCLUDE=
+else
+  AUDIO_LINK=-lpipewire-0.3
+  AUDIO_INCLUDE=$(shell pkg-config --cflags libpipewire-0.3)
+endif
+
+ifdef AUDIO_SYSTEM
+    DEBUG_FLAGS := $(DEBUG_FLAGS) -DUSE_AUDIO $(AUDIO_INCLUDE)
+    RELEASE_FLAGS := $(RELEASE_FLAGS) -DUSE_AUDIO $(AUDIO_INCLUDE)
+    LINK_FLAGS := $(LINK_FLAGS) $(AUDIO_LINK)
+endif 
 
 ifneq ($(DEBUG_ASSERT), YES)
   undefine DEBUG_ASSERT

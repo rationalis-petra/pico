@@ -16,7 +16,7 @@ struct PlWindow {};
 Display* get_x11_display();
 
 typedef struct {
-    bool claimed_by_hedron;
+    bool claimed_by_gpu;
     bool claimed_by_cpu;
 } WindowRenderData;
 
@@ -55,7 +55,7 @@ typedef struct {
 } WinBuffer;
 
 typedef struct {
-    bool claimed_by_hedron;
+    bool claimed_by_gpu;
     bool claimed_by_cpu;
     uint32_t current_buffer;
     WinBuffer buffers[2];
@@ -92,7 +92,7 @@ struct PlWindow {
 #include <windows.h>
 
 typedef struct {
-    bool claimed_by_hedron;
+    bool claimed_by_gpu;
     bool claimed_by_cpu;
     uint32_t* pixels;
     size_t memsize;

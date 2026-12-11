@@ -4,11 +4,11 @@
 #include "data/meta/amap_impl.h"
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 ARRAY_COMMON_IMPL(PendingBuffer, pbuf, PendingBuffer);
-AMAP_IMPL(HdSemaphore*, PendingBufferArray, sem_bufs, SemBufs);
+AMAP_IMPL(GpuSemaphore*, PendingBufferArray, sem_bufs, SemBufs);
 
 #define IMAGE_BARRIER_BATCH_SIZE 64 
 
@@ -23,7 +23,7 @@ void record_image_barriers(VkCommandBuffer command_buffer, VkImageMemoryBarrier2
     vkCmdPipelineBarrier2(command_buffer, &dependency);
 }
 
-void command_begin(HdCommandBuffer* buffer, HdLogicalDevice* device) {
+void command_begin(GpuCommandBuffer* buffer, GpuLogicalDevice* device) {
     vkResetCommandPool(device->device, buffer->pool, 0);
     VkCommandBufferBeginInfo begin_info = {
       .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -35,7 +35,7 @@ void command_begin(HdCommandBuffer* buffer, HdLogicalDevice* device) {
         VkImageMemoryBarrier2 barriers[IMAGE_BARRIER_BATCH_SIZE] = {};
         uint32_t barrier_count = 0;
         while (device->pending_texture_initializations.first) {
-            HdTextureInitialization* initialization = device->pending_texture_initializations.first;
+            GpuTextureInitialization* initialization = device->pending_texture_initializations.first;
             remove_texture_initialization(initialization);
             barriers[barrier_count++] = (VkImageMemoryBarrier2) {
                 .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -62,11 +62,11 @@ void command_begin(HdCommandBuffer* buffer, HdLogicalDevice* device) {
     }
 }
 
-HdCommandBuffer* start_recording_commands(HdLogicalDevice* device) {
-    HdQueue* queue = &device->queue;
+GpuCommandBuffer* start_recording_commands(GpuLogicalDevice* device) {
+    GpuQueue* queue = &device->queue;
 
   if (device->usable_buffers.len > 0) {
-    HdCommandBuffer* buffer = pop_ptr(&device->usable_buffers);
+    GpuCommandBuffer* buffer = pop_ptr(&device->usable_buffers);
     command_begin(buffer, queue->device);
     return buffer;
   }
@@ -95,24 +95,24 @@ HdCommandBuffer* start_recording_commands(HdLogicalDevice* device) {
     panic(mv_string("Failed to create command pool"));
   }
 
-  HdCommandBuffer* hd_buffer = mem_alloc(sizeof(HdCommandBuffer), queue->device->gpa);
-  *hd_buffer = (HdCommandBuffer) {
+  GpuCommandBuffer* gpu_buffer = mem_alloc(sizeof(GpuCommandBuffer), queue->device->gpa);
+  *gpu_buffer = (GpuCommandBuffer) {
     .queue = queue,
     .buffer = buffer,
     .pool = pool,
     .device = queue->device,
   };
 
-  command_begin(hd_buffer, queue->device);
-  return hd_buffer;
+  command_begin(gpu_buffer, queue->device);
+  return gpu_buffer;
 }
 
-void submit_commands_internal(HdQueue *queue, PtrSlice command_buffers,
-                              HdSemaphore *time_semaphore, uint64_t value,
+void submit_commands_internal(GpuQueue *queue, PtrSlice command_buffers,
+                              GpuSemaphore *time_semaphore, uint64_t value,
                               VkSemaphore *wait_semaphores,
                               VkSemaphore *signal_semaphores,
                               uint32_t num_semaphores) {
-    HdLogicalDevice* device = queue->device;
+    GpuLogicalDevice* device = queue->device;
     /* TODO: debugging layer
     TimelineSemaphore* completion_semaphore = completion.semaphore;
     assert((completion_semaphore &&
@@ -125,7 +125,7 @@ void submit_commands_internal(HdQueue *queue, PtrSlice command_buffers,
     */
     VkCommandBufferSubmitInfo* command_submit_infos = mem_alloc(sizeof(VkCommandBufferSubmitInfo) * command_buffers.len, device->gpa);
     for (size_t i = 0; i < command_buffers.len; i++) {
-        HdCommandBuffer* current = command_buffers.data[i];
+        GpuCommandBuffer* current = command_buffers.data[i];
         // TODO: debug layer!
         //assert((current && current->state == device) && "command buffer batch contains an invalid handle");
         //assert_vk();
@@ -229,15 +229,15 @@ void submit_commands_internal(HdQueue *queue, PtrSlice command_buffers,
     }
 }
 
-void submit_commands(HdLogicalDevice* device, PtrSlice command_buffers, HdSemaphore* semaphore, uint64_t value) {
-    HdQueue* queue = &device->queue;
+void submit_commands(GpuLogicalDevice* device, PtrSlice command_buffers, GpuSemaphore* semaphore, uint64_t value) {
+    GpuQueue* queue = &device->queue;
 
     uint32_t num_semaphores = 0;
     VkSemaphore* wait_semaphores = mem_alloc(sizeof(VkSemaphore) * command_buffers.len, device->gpa);
     VkSemaphore* signal_semaphores = mem_alloc(sizeof(VkSemaphore) * command_buffers.len, device->gpa);
     for (size_t i = 0; i < device->swapchains.len; i++) {
-        HdSwapchain* swapchain = device->swapchains.data[i];
-        HdCommandBuffer* commands = NULL;
+        GpuSwapchain* swapchain = device->swapchains.data[i];
+        GpuCommandBuffer* commands = NULL;
         for (size_t j = 0; j < command_buffers.len; j++)  {
             if (swapchain->claimed_by == command_buffers.data[j]) {
                 commands = command_buffers.data[j];
@@ -246,7 +246,7 @@ void submit_commands(HdLogicalDevice* device, PtrSlice command_buffers, HdSemaph
         }
         if (commands == NULL) continue;
 
-        HdPresentContext present_context = swapchain->present_contexts[swapchain->current_present];
+        GpuPresentContext present_context = swapchain->present_contexts[swapchain->current_present];
         //Texture& texture = swapchain->textures[swapchain->image_index];
         const VkImageMemoryBarrier2 barrier = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,

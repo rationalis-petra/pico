@@ -1,8 +1,8 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 uint32_t popcount(uint32_t value) {
     // Keep the core library usable on x86-64 CPUs without POPCNT.
@@ -12,11 +12,11 @@ uint32_t popcount(uint32_t value) {
     return (value * 0x01010101u) >> 24;
 }
 
-bool has_depth_aspect(HdFormat format) {
+bool has_depth_aspect(GpuFormat format) {
     return get_texture_format_info(format).depth;
 }
 
-bool has_stencil_aspect(HdFormat format) {
+bool has_stencil_aspect(GpuFormat format) {
     return get_texture_format_info(format).stencil;
 }
 
@@ -33,7 +33,7 @@ bool is_usable_memory_type(VkPhysicalDeviceMemoryProperties properties, uint32_t
     return (properties.memoryHeaps[type.heapIndex].flags & VK_MEMORY_HEAP_TILE_MEMORY_BIT_QCOM) == 0;
 }
 
-VkImageAspectFlags image_aspects(HdFormat format) {
+VkImageAspectFlags image_aspects(GpuFormat format) {
     VkImageAspectFlags result = 0;
     if (has_depth_aspect(format)) result |= VK_IMAGE_ASPECT_DEPTH_BIT;
     if (has_stencil_aspect(format)) result |= VK_IMAGE_ASPECT_STENCIL_BIT;
@@ -41,7 +41,7 @@ VkImageAspectFlags image_aspects(HdFormat format) {
     return result;
 }
 
-VkFormatFeatureFlags2 required_format_features(HdTextureUsage usage) {
+VkFormatFeatureFlags2 required_format_features(GpuTextureUsage usage) {
     VkFormatFeatureFlags2 result = 0;
     if (usage & UsageSampled)
         result |= VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT;
@@ -60,7 +60,7 @@ VkFormatFeatureFlags2 required_format_features(HdTextureUsage usage) {
     return result;
 }
 
-VkMemoryRequirements image_memory_requirements(HdLogicalDevice* device, const VkImageCreateInfo image_info) {
+VkMemoryRequirements image_memory_requirements(GpuLogicalDevice* device, const VkImageCreateInfo image_info) {
     const VkDeviceImageMemoryRequirements requirements_info = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_IMAGE_MEMORY_REQUIREMENTS,
         .pCreateInfo = &image_info,
@@ -73,7 +73,7 @@ VkMemoryRequirements image_memory_requirements(HdLogicalDevice* device, const Vk
 }
 
 bool find_memory_type(uint32_t bits, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkDeviceSize minimum_heap_size,
-                      uint32_t* output, VkMemoryPropertyFlags avoided, HdLogicalDevice* device) {
+                      uint32_t* output, VkMemoryPropertyFlags avoided, GpuLogicalDevice* device) {
     bool has_best = false;
     bool best_is_avoided = false;
     uint32_t best = 0;

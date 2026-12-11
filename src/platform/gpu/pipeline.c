@@ -1,8 +1,8 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 // Pipeline
 typedef enum {
@@ -11,7 +11,7 @@ typedef enum {
 } PipelineType;
 
 const char* universal_entry_point = "main";
-HdPipeline* create_compute_pipeline(U32Slice compute_ir, HdLogicalDevice* device) {
+GpuPipeline* create_compute_pipeline(U32Slice compute_ir, GpuLogicalDevice* device) {
     // TODO: debug layer: device not null
     // TODO: debug layer: compute_ir not empty/null
 
@@ -42,15 +42,15 @@ HdPipeline* create_compute_pipeline(U32Slice compute_ir, HdLogicalDevice* device
         panic(mv_string("TODO: handle failure to create pipeline"));
     }
 
-    HdPipeline* hd_pipeline = mem_alloc(sizeof(HdPipeline), device->gpa); 
-    *hd_pipeline = (HdPipeline) {
+    GpuPipeline* gpu_pipeline = mem_alloc(sizeof(GpuPipeline), device->gpa); 
+    *gpu_pipeline = (GpuPipeline) {
       .pipeline = pipeline,
       .bind_point = VK_PIPELINE_BIND_POINT_COMPUTE,
     };
-    return hd_pipeline;
+    return gpu_pipeline;
 }
 
-HdPipeline* create_graphics_pipeline(U32Slice initial_IR, U32Slice pixel_IR, HdRasterDescription raster_desc, bool is_meshlet, HdLogicalDevice* device) {
+GpuPipeline* create_graphics_pipeline(U32Slice initial_IR, U32Slice pixel_IR, GpuRasterDescription raster_desc, bool is_meshlet, GpuLogicalDevice* device) {
     // TODO: if we look at aaltonen's create_raster_pso, is asserts some things
     // about formats existing & being implemented. We want to make sure we use
     // constructive types to eliminate these checks, e.g. (depth_enabled = true
@@ -115,7 +115,7 @@ HdPipeline* create_graphics_pipeline(U32Slice initial_IR, U32Slice pixel_IR, HdR
     
     VkPipelineColorBlendAttachmentState colour_attachments[MAX_COLOUR_ATTACHMENTS] = {};
     for (size_t i = 0; i < raster_desc.colour_targets.len; i++) {
-        const HdColourTarget target = raster_desc.colour_targets.data[i];
+        const GpuColourTarget target = raster_desc.colour_targets.data[i];
         if (target.blend.type == Some) {
             colour_attachments[i] = (VkPipelineColorBlendAttachmentState) {
                 .blendEnable = true,
@@ -195,15 +195,15 @@ HdPipeline* create_graphics_pipeline(U32Slice initial_IR, U32Slice pixel_IR, HdR
         panic(mv_string("TODO: handle failure to create pipeline"));
     }
 
-    HdPipeline* hd_pipeline = mem_alloc(sizeof(HdPipeline), device->gpa); 
-    *hd_pipeline = (HdPipeline) {
+    GpuPipeline* gpu_pipeline = mem_alloc(sizeof(GpuPipeline), device->gpa); 
+    *gpu_pipeline = (GpuPipeline) {
       .pipeline = pipeline,
       .bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS,
     };
-    return hd_pipeline;
+    return gpu_pipeline;
 }
 
-void destroy_pipeline(HdPipeline* pipeline, HdLogicalDevice* device) {
+void destroy_pipeline(GpuPipeline* pipeline, GpuLogicalDevice* device) {
     vkDestroyPipeline(device->device, pipeline->pipeline, NULL);
     mem_free(pipeline, device->gpa);
 }

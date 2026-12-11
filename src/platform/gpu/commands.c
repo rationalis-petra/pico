@@ -2,14 +2,14 @@
 
 #include <string.h>
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 // 
 // Scheduling Commands  
 //
 
-void barrier(HdCommandBuffer* cb, HdStage before, HdAccess before_access, HdStage after, HdAccess after_access) {
+void barrier(GpuCommandBuffer* cb, GpuStage before, GpuAccess before_access, GpuStage after, GpuAccess after_access) {
     // TODO: debug layer
     //assert(commands);
     const VkMemoryBarrier2 memory_barrier = {
@@ -27,19 +27,19 @@ void barrier(HdCommandBuffer* cb, HdStage before, HdAccess before_access, HdStag
     vkCmdPipelineBarrier2(cb->buffer, &dependency);
 }
 
-//void signal_after(HdCommandBuffer* cb, HdStage before, void *ptrGpu, uint64_t value, HdSignal signal);
-//void wait_before(HdCommandBuffer* cb, HdStage after, void *ptrGpu, uint64_t value, HdCompOp op, HdHazardFlags hazards, uint64_t mask);
+//void signal_after(GpuCommandBuffer* cb, GpuStage before, void *ptrGpu, uint64_t value, GpuSignal signal);
+//void wait_before(GpuCommandBuffer* cb, GpuStage after, void *ptrGpu, uint64_t value, GpuCompOp op, GpuHazardFlags hazards, uint64_t mask);
 
 // 
 // State Commands: update gpu state
 //  
 
-void set_pipeline(HdCommandBuffer* cb, HdPipeline* pipeline) {
+void set_pipeline(GpuCommandBuffer* cb, GpuPipeline* pipeline) {
     cb->current_pipeline = pipeline;
     vkCmdBindPipeline(cb->buffer, pipeline->bind_point, pipeline->pipeline);
 }
 
-void set_viewport(HdCommandBuffer* cb, HdViewport viewport) {
+void set_viewport(GpuCommandBuffer* cb, GpuViewport viewport) {
     const VkViewport vk_viewport = {
         .x = viewport.x,
         .y = viewport.y,
@@ -51,7 +51,7 @@ void set_viewport(HdCommandBuffer* cb, HdViewport viewport) {
     vkCmdSetViewportWithCount(cb->buffer, 1, &vk_viewport);
 }
 
-void set_scissor(HdCommandBuffer* cb, HdScissor scissor) {
+void set_scissor(GpuCommandBuffer* cb, GpuScissor scissor) {
     const VkRect2D vk_scissor = {
         .offset = {.x = scissor.x, .y = scissor.y},
         .extent = {.width = scissor.width, .height = scissor.height},
@@ -59,7 +59,7 @@ void set_scissor(HdCommandBuffer* cb, HdScissor scissor) {
     vkCmdSetScissorWithCount(cb->buffer, 1, &vk_scissor);
 }
 
-void set_depth_stencil(HdCommandBuffer* cb, HdDepthStencilState state) {
+void set_depth_stencil(GpuCommandBuffer* cb, GpuDepthStencilState state) {
     vkCmdSetDepthTestEnable(cb->buffer, state.depth_test);
     if (state.depth_test) {
         vkCmdSetDepthWriteEnable(cb->buffer, state.depth_write);
@@ -100,7 +100,7 @@ void make_heap_bind_info(DeviceRange heap, VkDeviceSize reserved_alignment, VkDe
     };
 }
 
-void set_texture_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap) {
+void set_texture_descriptor_heap(GpuCommandBuffer* commands, DeviceRange heap) {
     // TODO: debug layer
     //assert(commands && commands->state);
     const VkPhysicalDeviceDescriptorHeapPropertiesEXT properties = commands->device->physical_device->heap_properties;
@@ -115,7 +115,7 @@ void set_texture_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap) {
     commands->device->fns.vkCmdBindResourceHeapEXT(commands->buffer, &bind_info);
 }
 
-void set_sampler_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap) {
+void set_sampler_descriptor_heap(GpuCommandBuffer* commands, DeviceRange heap) {
     // TODO: debug layer
     //assert(commands && commands->state);
     const VkPhysicalDeviceDescriptorHeapPropertiesEXT properties = commands->device->physical_device->heap_properties;
@@ -124,7 +124,7 @@ void set_sampler_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap) {
     commands->device->fns.vkCmdBindSamplerHeapEXT(commands->buffer, &bind_info);
 }
 
-void copy_memory(HdCommandBuffer* cb, DeviceRange source, DeviceRange destination) {
+void copy_memory(GpuCommandBuffer* cb, DeviceRange source, DeviceRange destination) {
     // TODO: debug layer
     //assert(commands && commands->state);
     const VkDeviceMemoryCopyKHR region = {
@@ -153,7 +153,7 @@ uint64_t divide_up(uint64_t value, uint64_t divisor) {
     return value / divisor + (value % divisor != 0 ? 1u : 0u);
 }
 
-VkDeviceMemoryImageCopyKHR make_texture_copy_region(HdTexture texture, TextureCopyDesc copy, DeviceRange memory) {
+VkDeviceMemoryImageCopyKHR make_texture_copy_region(GpuTexture texture, TextureCopyDesc copy, DeviceRange memory) {
     uint32_t mip_width = texture.width >> copy.mip_level;
     uint32_t mip_height = texture.height >> copy.mip_level;
     uint32_t mip_depth = texture.depth >> copy.mip_level;
@@ -162,7 +162,7 @@ VkDeviceMemoryImageCopyKHR make_texture_copy_region(HdTexture texture, TextureCo
     if (mip_depth == 0) mip_depth = 1;
 
     const uint32_t width = copy.extent.width == 0 ? mip_width - copy.offset.width : copy.extent.width;
-    const HdTextureFormatInfo format_info = get_texture_format_info(texture.format);
+    const GpuTextureFormatInfo format_info = get_texture_format_info(texture.format);
     const uint64_t row_pitch = copy.row_pitch_bytes == 0
                                  ? divide_up(width, format_info.block_extent.width) * format_info.bytes_per_block
                                  : copy.row_pitch_bytes;
@@ -197,7 +197,7 @@ VkDeviceMemoryImageCopyKHR make_texture_copy_region(HdTexture texture, TextureCo
     };
 }
 
-void copy_memory_to_texture(HdCommandBuffer* cb, DeviceRange source, HdTexture* destination, TextureCopyDesc copy) {
+void copy_memory_to_texture(GpuCommandBuffer* cb, DeviceRange source, GpuTexture* destination, TextureCopyDesc copy) {
     // TODO: debug layer
     //assert(commands && commands->state && destination);
     const VkDeviceMemoryImageCopyKHR region = make_texture_copy_region(*destination, copy, source);
@@ -210,7 +210,7 @@ void copy_memory_to_texture(HdCommandBuffer* cb, DeviceRange source, HdTexture* 
     cb->device->fns.vkCmdCopyMemoryToImageKHR(cb->buffer, &info);
 }
 
-void copy_texture_to_memory(HdCommandBuffer* cb, HdTexture* source, DeviceRange destination, TextureCopyDesc copy) {
+void copy_texture_to_memory(GpuCommandBuffer* cb, GpuTexture* source, DeviceRange destination, TextureCopyDesc copy) {
     // TODO: debug layer
     //assert(commands && commands->state && source);
     const VkDeviceMemoryImageCopyKHR region = make_texture_copy_region(*source, copy, destination);
@@ -223,7 +223,7 @@ void copy_texture_to_memory(HdCommandBuffer* cb, HdTexture* source, DeviceRange 
     cb->device->fns.vkCmdCopyImageToMemoryKHR(cb->buffer, &info);
 }
 
-void emit_root_data(HdCommandBuffer* commands, U8Slice data) {
+void emit_root_data(GpuCommandBuffer* commands, U8Slice data) {
     const VkPushDataInfoEXT info = {
         .sType = VK_STRUCTURE_TYPE_PUSH_DATA_INFO_EXT,
         .data = {
@@ -234,14 +234,14 @@ void emit_root_data(HdCommandBuffer* commands, U8Slice data) {
     commands->device->fns.vkCmdPushDataEXT(commands->buffer, &info);
 }
 
-void dispatch(HdCommandBuffer* cb, U8Slice data, UVec3 group_count) {
+void dispatch(GpuCommandBuffer* cb, U8Slice data, UVec3 group_count) {
     // TODO: input validation with debug layers
 
     emit_root_data(cb, data);
     vkCmdDispatch(cb->buffer, group_count.x, group_count.y, group_count.z);
 }
 
-void dispatch_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments) {
+void dispatch_indirect(GpuCommandBuffer* cb, U8Slice data, DeviceRange arguments) {
     // TODO: debug layer/asserts
     //assert(commands && commands->state);
     emit_root_data(cb, data);
@@ -256,7 +256,7 @@ void dispatch_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments)
     cb->device->fns.vkCmdDispatchIndirect2KHR(cb->buffer, &info);
 }
 
-void draw(HdCommandBuffer* cb, U8Slice data, uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex, uint32_t first_instance) {
+void draw(GpuCommandBuffer* cb, U8Slice data, uint32_t vertex_count, uint32_t instance_count, uint32_t first_vertex, uint32_t first_instance) {
     // TODO: debug tests
     //const bool valid = commands && commands->recording && commands->rendering;
     //assert(valid && "draw requires an active rendering scope");
@@ -265,7 +265,7 @@ void draw(HdCommandBuffer* cb, U8Slice data, uint32_t vertex_count, uint32_t ins
     vkCmdDraw(cb->buffer, vertex_count, instance_count, first_vertex, first_instance);
 }
 
-void draw_indexed(HdCommandBuffer* cb, U8Slice data,
+void draw_indexed(GpuCommandBuffer* cb, U8Slice data,
                   DeviceRange indices, IndexType type,
                   uint32_t index_count, uint32_t instance_count, uint32_t first_index,
                   int32_t vertex_offset, uint32_t first_instance) {
@@ -284,7 +284,7 @@ void draw_indexed(HdCommandBuffer* cb, U8Slice data,
     vkCmdDrawIndexed(cb->buffer, index_count, instance_count, first_index, vertex_offset, first_instance);
 }
 
-void draw_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments, uint32_t draw_count, uint32_t stride) {
+void draw_indirect(GpuCommandBuffer* cb, U8Slice data, DeviceRange arguments, uint32_t draw_count, uint32_t stride) {
     //assert(commands && commands->state);
     emit_root_data(cb, data);
     const VkDrawIndirect2InfoKHR info = {
@@ -300,7 +300,7 @@ void draw_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments, uin
     cb->device->fns.vkCmdDrawIndirect2KHR(cb->buffer, &info);
 }
 
-void draw_indexed_indirect(HdCommandBuffer *cb, U8Slice data,
+void draw_indexed_indirect(GpuCommandBuffer *cb, U8Slice data,
                            DeviceRange indices, IndexType type, DeviceRange arguments, uint32_t draw_count,
                            uint32_t stride) {
     //assert(commands && commands->state);
@@ -328,7 +328,7 @@ void draw_indexed_indirect(HdCommandBuffer *cb, U8Slice data,
     cb->device->fns.vkCmdDrawIndexedIndirect2KHR(cb->buffer, &info);
 }
 
-void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
+void start_render_pass(GpuCommandBuffer* cb, GpuRenderDesc desc) {
     // TODO: input validation (begin_render_pass)
 
     VkRenderingAttachmentInfo colour_attachments[MAX_COLOUR_ATTACHMENTS] = {};
@@ -336,8 +336,8 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
     uint32_t height = 0;
 
     for (size_t index = 0; index < desc.colours.len; ++index) {
-        const HdColourAttachment attachment = desc.colours.data[index];
-        HdRenderView* render_view = attachment.render_view;
+        const GpuColourAttachment attachment = desc.colours.data[index];
+        GpuRenderView* render_view = attachment.render_view;
         bool first_claim = false;
         if (render_view->swapchain) {
             if (render_view->swapchain->claimed_by && render_view->swapchain->claimed_by != cb) {
@@ -353,7 +353,7 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
         // We are claiming the current image on the swapchain, so must
         // transition the image layout  
         if (first_claim) {
-            HdSwapchain* swapchain = render_view->swapchain;
+            GpuSwapchain* swapchain = render_view->swapchain;
             /* TODO: debug layer
             assert((swapchain->state == device && swapchain->acquired &&
                     swapchain->present_context &&
@@ -409,8 +409,8 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
         };
     }
 
-    HdRenderView* depth_view = desc.depth.type == Some ? desc.depth.val.render_view : NULL;
-    HdRenderView* stencil_view = desc.stencil.type == Some ? desc.stencil.val.render_view : NULL;
+    GpuRenderView* depth_view = desc.depth.type == Some ? desc.depth.val.render_view : NULL;
+    GpuRenderView* stencil_view = desc.stencil.type == Some ? desc.stencil.val.render_view : NULL;
     // TODO: debug reporting
     //const bool has_attachment = desc.colours.size != 0 || depth_view || stencil_view;
     //assert(has_attachment && "begin_render_pass requires at least one attachment");
@@ -470,7 +470,7 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
     vkCmdBeginRendering(cb->buffer, &rendering_info);
 
     // TODO?
-    HdViewport viewport = {
+    GpuViewport viewport = {
         .width = width,
         .height = height,
         .min_depth = 0.0f,
@@ -478,7 +478,7 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
     };
     set_viewport(cb, viewport);
 
-    HdScissor scissor = {
+    GpuScissor scissor = {
         .width = viewport.width,
         .height = viewport.height,
     };
@@ -493,7 +493,7 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
         .reference = 0,
     };
 
-     HdDepthStencilState depth_stencil_null = {
+     GpuDepthStencilState depth_stencil_null = {
         .depth_test = false,
         .depth_write = false,
         .depth_compare = OpLessEqual,
@@ -507,7 +507,7 @@ void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc) {
     cb->rendering = true;
 }
 
-void end_render_pass(HdCommandBuffer* cb) {
+void end_render_pass(GpuCommandBuffer* cb) {
     // TODO: debug layer
     //const bool valid = commands && commands->recording && commands->rendering;
     //assert(valid && "end_render_pass requires an active rendering scope");

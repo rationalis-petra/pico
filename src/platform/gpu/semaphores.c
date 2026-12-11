@@ -2,10 +2,10 @@
 
 #include <string.h>
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
-HdSemaphore* create_semaphore(HdLogicalDevice* device, uint64_t init_value) {
+GpuSemaphore* create_semaphore(GpuLogicalDevice* device, uint64_t init_value) {
     VkSemaphoreTypeCreateInfo semaphore_type_info = {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
         .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
@@ -23,14 +23,14 @@ HdSemaphore* create_semaphore(HdLogicalDevice* device, uint64_t init_value) {
         panic(mv_string("TODO: export failure to create semaphore as part of interface."));
     }
 
-    HdSemaphore* semaphore = mem_alloc(sizeof(HdSemaphore), device->gpa); 
-    *semaphore = (HdSemaphore) {
+    GpuSemaphore* semaphore = mem_alloc(sizeof(GpuSemaphore), device->gpa); 
+    *semaphore = (GpuSemaphore) {
         .semaphore = vk_semaphore,
     };
     return semaphore;
 }
 
-void wait_semaphore(HdLogicalDevice* device, HdSemaphore* sema, uint64_t value) {
+void wait_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema, uint64_t value) {
     VkSemaphoreWaitInfo wait_info = {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
         .semaphoreCount = 1,
@@ -61,7 +61,7 @@ void wait_semaphore(HdLogicalDevice* device, HdSemaphore* sema, uint64_t value) 
     }
 }
 
-void destroy_semaphore(HdLogicalDevice* device, HdSemaphore* sema) {
+void destroy_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema) {
     vkDestroySemaphore(device->device, sema->semaphore, NULL);
     mem_free(sema, device->gpa);
 }

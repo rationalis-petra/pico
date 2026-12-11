@@ -1,16 +1,16 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
-struct HdTextureHeapOwner {
-    HdLogicalDevice* device;
+struct GpuTextureHeapOwner {
+    GpuLogicalDevice* device;
     VkDeviceMemory memory;
 };
 
 // Internal funcions
-void append_texture_initialization(HdTextureInitializationList* list, HdTextureInitialization* initialization) {
+void append_texture_initialization(GpuTextureInitializationList* list, GpuTextureInitialization* initialization) {
     // TODO: debug layer
     //assert(!initialization.owner && !initialization.previous && !initialization.next);
     initialization->owner = list;
@@ -22,8 +22,8 @@ void append_texture_initialization(HdTextureInitializationList* list, HdTextureI
     list->last = initialization;
 }
 
-void remove_texture_initialization(HdTextureInitialization* initialization) {
-    HdTextureInitializationList* list = initialization->owner;
+void remove_texture_initialization(GpuTextureInitialization* initialization) {
+    GpuTextureInitializationList* list = initialization->owner;
     //assert(list);
     if (initialization->previous)
         initialization->previous->next = initialization->next;
@@ -39,11 +39,11 @@ void remove_texture_initialization(HdTextureInitialization* initialization) {
 }
 
 // Interface
-HdTextureHeap create_texture_heap(size_t memsize, HdLogicalDevice* device) {
+GpuTextureHeap create_texture_heap(size_t memsize, GpuLogicalDevice* device) {
     // TODO: Debug layer
     //assert(device && "create_texture_heap called with a null device");
-    HdTextureHeapOwner *owner = mem_alloc(sizeof(HdTextureHeapOwner), device->gpa);
-    *owner = (HdTextureHeapOwner) {
+    GpuTextureHeapOwner *owner = mem_alloc(sizeof(GpuTextureHeapOwner), device->gpa);
+    *owner = (GpuTextureHeapOwner) {
         .device = device,
     };
     const VkMemoryAllocateInfo allocate_info = {
@@ -56,23 +56,23 @@ HdTextureHeap create_texture_heap(size_t memsize, HdLogicalDevice* device) {
     if (result != VK_SUCCESS) {
         panic(mv_string("TODO: correctly handle failure to create texture heap."));
     }
-    return (HdTextureHeap) {
+    return (GpuTextureHeap) {
         .owner = owner,
         .memsize = memsize,
     };
 }
 
-void destroy_texture_heap(HdTextureHeap heap) {
+void destroy_texture_heap(GpuTextureHeap heap) {
     // TODO: debug layer
     //if (!heap.owner) return;
     vkFreeMemory(heap.owner->device->device, heap.owner->memory, NULL);
     mem_free(heap.owner, heap.owner->device->gpa);
 }
 
-bool compatible_view_formats(HdFormat image_format, HdFormat view_format)  {
+bool compatible_view_formats(GpuFormat image_format, GpuFormat view_format)  {
     if (image_format == view_format) return true;
-    const HdTextureFormatInfo image = get_texture_format_info(image_format);
-    const HdTextureFormatInfo view = get_texture_format_info(view_format);
+    const GpuTextureFormatInfo image = get_texture_format_info(image_format);
+    const GpuTextureFormatInfo view = get_texture_format_info(view_format);
     if (image.depth || image.stencil || view.depth || view.stencil) return false;
     if (image.block_extent.width == 1 && view.block_extent.width == 1)
         return image.bytes_per_block != 0 && image.bytes_per_block == view.bytes_per_block;
@@ -92,7 +92,7 @@ typedef struct {
     VkImageCreateInfo image_info;
 } PreparedTexture;
 
-void prepare_texture(HdLogicalDevice* device, const HdTextureDescription desc, PreparedTexture* output) {
+void prepare_texture(GpuLogicalDevice* device, const GpuTextureDescription desc, PreparedTexture* output) {
     *output = (PreparedTexture) {
         .format_list = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO,
@@ -117,7 +117,7 @@ void prepare_texture(HdLogicalDevice* device, const HdTextureDescription desc, P
     uint32_t view_format_count = 1;
     output->view_formats[0] = format;
     for (uint32_t value = 0; desc.mutable_format && value < FORMAT_COUNT; value++) {
-        const HdFormat view_format = (HdFormat)value;
+        const GpuFormat view_format = (GpuFormat)value;
         if (view_format == desc.format || !compatible_view_formats(desc.format, view_format))
             continue;
         const VkFormatFeatureFlags2 view_features = device->format_features[value];
@@ -157,7 +157,7 @@ void prepare_texture(HdLogicalDevice* device, const HdTextureDescription desc, P
     };
 }
 
-SizeAlign get_texture_size_align(HdTextureDescription desc, HdLogicalDevice* device) {
+SizeAlign get_texture_size_align(GpuTextureDescription desc, GpuLogicalDevice* device) {
     // TODO: debug layer
     //assert(device && "get_texture_size_align called with a null device");
     PreparedTexture texture;
@@ -169,9 +169,9 @@ SizeAlign get_texture_size_align(HdTextureDescription desc, HdLogicalDevice* dev
     };
 }
 
-HdTexture* create_texture(HdTextureDescription desc, HdTextureHeap heap, uint64_t offset) {
-    const HdTextureHeapOwner* owner = heap.owner;
-    HdLogicalDevice* device = owner->device;
+GpuTexture* create_texture(GpuTextureDescription desc, GpuTextureHeap heap, uint64_t offset) {
+    const GpuTextureHeapOwner* owner = heap.owner;
+    GpuLogicalDevice* device = owner->device;
     Allocator* gpa = device->gpa;
     // TODO: debug layer
     //assert(device && owner && owner->state == device && owner->memory && "create_texture requires a texture heap from the same device");
@@ -179,8 +179,8 @@ HdTexture* create_texture(HdTextureDescription desc, HdTextureHeap heap, uint64_
     PreparedTexture texture;
     prepare_texture(device, desc, &texture);
 
-    HdTexture* result = mem_alloc(sizeof(HdTexture), gpa);
-    *result = (HdTexture) {
+    GpuTexture* result = mem_alloc(sizeof(GpuTexture), gpa);
+    *result = (GpuTexture) {
         .device = device,
         .width = desc.extent[0],
         .height = desc.extent[1],
@@ -196,7 +196,7 @@ HdTexture* create_texture(HdTextureDescription desc, HdTextureHeap heap, uint64_
     if (vkres != VK_SUCCESS)
         panic(mv_string("TODO: handle errors in create_image"));
 
-    result->initialization = (HdTextureInitialization) {
+    result->initialization = (GpuTextureInitialization) {
         .image = result->image,
         .aspect_mask = image_aspects(desc.format),
         .mip_levels = desc.mip_levels,
@@ -206,24 +206,24 @@ HdTexture* create_texture(HdTextureDescription desc, HdTextureHeap heap, uint64_
     return result;
 }
 
-void destroy_texture(HdTexture* texture) {
+void destroy_texture(GpuTexture* texture) {
     if (texture->initialization.owner) remove_texture_initialization(&texture->initialization);
     vkDestroyImage(texture->device->device, texture->image, NULL);
     mem_free(texture, texture->device->gpa);
 }
 
-HdRenderView* create_render_view(HdTexture* texture, HdRenderViewDescription desc) {
+GpuRenderView* create_render_view(GpuTexture* texture, GpuRenderViewDescription desc) {
     // TODO: debug layer
     //assert(texture && texture->state);
-    HdLogicalDevice* device = texture->device;
+    GpuLogicalDevice* device = texture->device;
     Allocator* a = device->gpa;
 
     uint32_t width = texture->width >> desc.mip_level;
     uint32_t height = texture->height >> desc.mip_level;
     if (width == 0) width = 1;
     if (height == 0) height = 1;
-    HdRenderView* result = mem_alloc(sizeof(HdRenderView), a);
-    *result = (HdRenderView) {
+    GpuRenderView* result = mem_alloc(sizeof(GpuRenderView), a);
+    *result = (GpuRenderView) {
         .device = device,
         .extent.width = width,
         .extent.height = height,
@@ -247,17 +247,17 @@ HdRenderView* create_render_view(HdTexture* texture, HdRenderViewDescription des
     return result;
 }
 
-void destroy_render_view(HdRenderView* render_view) {
+void destroy_render_view(GpuRenderView* render_view) {
     if (render_view->swapchain) {
         panic(mv_string("TODO: Render Views deletion for swapchain views is the parent swapchain!"));
     }
     vkDestroyImageView(render_view->device->device, render_view->image_view, NULL);
 }
 
-void write_texture_descriptor(void *cpu_destination, HdTexture *texture,
-                              HdTextureDescriptorType type,
-                              HdTextureDescriptorDescription desc,
-                              HdLogicalDevice* device) {
+void write_texture_descriptor(void *cpu_destination, GpuTexture *texture,
+                              GpuTextureDescriptorType type,
+                              GpuTextureDescriptorDescription desc,
+                              GpuLogicalDevice* device) {
     // TODO: debug layer
     //assert(device && texture);
 
@@ -316,7 +316,7 @@ void write_texture_descriptor(void *cpu_destination, HdTexture *texture,
         panic(mv_string("TODO: handle this failure apporpriately"));
 }
 
-void write_sampler_descriptor(void* cpu_destination, HdSamplerDescription desc, HdLogicalDevice* device) {
+void write_sampler_descriptor(void* cpu_destination, GpuSamplerDescription desc, GpuLogicalDevice* device) {
     //assert(device);
     const VkSamplerCreateInfo sampler_info = {
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,

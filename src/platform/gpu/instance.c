@@ -1,8 +1,8 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 #ifndef WINDOW_SYSTEM
 const uint32_t num_required_extensions = 1;
@@ -67,7 +67,7 @@ bool check_validation_layer_support(Allocator* a) {
     return layer_found;
 }
 
-HdPtrResult create_hedron_instance(Allocator* a) {
+GpuPtrResult create_gpu_instance(Allocator* a) {
     if (enable_validation && !check_validation_layer_support(a)) {
           panic(mv_string("Expected validation layer support, but none present!"));
     }
@@ -80,10 +80,10 @@ HdPtrResult create_hedron_instance(Allocator* a) {
     app_info.engineVersion = VK_MAKE_VERSION(1, 0, 0);
 
     /**
-     * Note: As hedron seeks to vastly simplify the Graphis programming API
+     * Note: As this module seeks to vastly simplify the Graphis programming API
      * surface compared to vulkan etc. we have a high minimum version
      * requirement, as this gives us access to more general features that mean
-     * we can exporse less features via hedron without loosing expressive power.
+     * we can exporse less features via the system without loosing expressive power.
      * This does, however, limit us to GPUs released post ~2022, and iGPUs
      * released post ~2024.
      * 
@@ -109,20 +109,20 @@ HdPtrResult create_hedron_instance(Allocator* a) {
     VkInstance out;
     VkResult result = vkCreateInstance(&create_info, NULL, &out);
     if (result != VK_SUCCESS) {
-        return (HdPtrResult) {.type = Err, .error = convert_error_type(result)};
+        return (GpuPtrResult) {.type = Err, .error = convert_error_type(result)};
     };
-    HdInstance* instance = mem_alloc(sizeof(HdInstance), a);
-    *instance = (HdInstance) {
+    GpuInstance* instance = mem_alloc(sizeof(GpuInstance), a);
+    *instance = (GpuInstance) {
         .vk_instance = out,
         .gpa = a,
     };
-    return (HdPtrResult) {
+    return (GpuPtrResult) {
         .type = Ok,
         .val = instance,
     };
 }
 
-void teardown_hedron_instance(HdInstance* instance) {
+void teardown_gpu_instance(GpuInstance* instance) {
     vkDestroyInstance(instance->vk_instance, NULL);
     if (instance->devices) {
         mem_free(instance->devices, instance->gpa);

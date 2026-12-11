@@ -1,163 +1,163 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
-HdError convert_error_type(VkResult desc) {
+GpuError convert_error_type(VkResult desc) {
 // Provided by VK_VERSION_1_0
     switch (desc) {
     case VK_SUCCESS:
-        panic(mv_string("There is a bug in the Hedron implementation: calling convert_error_type on a success."));
+        panic(mv_string("There is a bug in the the GPU System implementation: calling convert_error_type on a success."));
         break;
     case VK_NOT_READY:
-        return HD_NOT_READY;
+        return GPU_NOT_READY;
     case VK_TIMEOUT:
-        return HD_TIMEOUT;
+        return GPU_TIMEOUT;
     case VK_EVENT_SET:
-        return HD_EVENT_SET;
+        return GPU_EVENT_SET;
     case VK_EVENT_RESET:
-        return HD_EVENT_RESET;
+        return GPU_EVENT_RESET;
     case VK_INCOMPLETE:
-        return HD_INCOMPLETE;
+        return GPU_INCOMPLETE;
     case VK_ERROR_OUT_OF_HOST_MEMORY:
-        return HD_ERROR_OUT_OF_HOST_MEMORY;
+        return GPU_ERROR_OUT_OF_HOST_MEMORY;
     case VK_ERROR_OUT_OF_DEVICE_MEMORY:
-        return HD_ERROR_OUT_OF_DEVICE_MEMORY;
+        return GPU_ERROR_OUT_OF_DEVICE_MEMORY;
     case VK_ERROR_INITIALIZATION_FAILED:
-        return HD_ERROR_INITIALIZATION_FAILED;
+        return GPU_ERROR_INITIALIZATION_FAILED;
     case VK_ERROR_DEVICE_LOST:
-        return HD_ERROR_DEVICE_LOST;
+        return GPU_ERROR_DEVICE_LOST;
     case VK_ERROR_MEMORY_MAP_FAILED:
-        return HD_ERROR_MEMORY_MAP_FAILED;
+        return GPU_ERROR_MEMORY_MAP_FAILED;
     case VK_ERROR_LAYER_NOT_PRESENT:
-        return HD_ERROR_LAYER_NOT_PRESENT;
+        return GPU_ERROR_LAYER_NOT_PRESENT;
     case VK_ERROR_EXTENSION_NOT_PRESENT:
-        return HD_ERROR_EXTENSION_NOT_PRESENT;
+        return GPU_ERROR_EXTENSION_NOT_PRESENT;
     case VK_ERROR_FEATURE_NOT_PRESENT:
-        return HD_ERROR_FEATURE_NOT_PRESENT;
+        return GPU_ERROR_FEATURE_NOT_PRESENT;
     case VK_ERROR_INCOMPATIBLE_DRIVER:
-        return HD_ERROR_INCOMPATIBLE_DRIVER;
+        return GPU_ERROR_INCOMPATIBLE_DRIVER;
     case VK_ERROR_TOO_MANY_OBJECTS:
-        return HD_ERROR_TOO_MANY_OBJECTS;
+        return GPU_ERROR_TOO_MANY_OBJECTS;
     case VK_ERROR_FORMAT_NOT_SUPPORTED:
-        return HD_ERROR_FORMAT_NOT_SUPPORTED;
+        return GPU_ERROR_FORMAT_NOT_SUPPORTED;
     case VK_ERROR_FRAGMENTED_POOL:
-        return HD_ERROR_FRAGMENTED_POOL;
+        return GPU_ERROR_FRAGMENTED_POOL;
     case VK_ERROR_UNKNOWN:
-        return HD_ERROR_UNKNOWN;
+        return GPU_ERROR_UNKNOWN;
     case VK_ERROR_VALIDATION_FAILED_EXT:
-        return HD_ERROR_VALIDATION_FAILED;
+        return GPU_ERROR_VALIDATION_FAILED;
     case VK_ERROR_OUT_OF_POOL_MEMORY:
-        return HD_ERROR_OUT_OF_POOL_MEMORY;
+        return GPU_ERROR_OUT_OF_POOL_MEMORY;
     case VK_ERROR_INVALID_EXTERNAL_HANDLE:
-        return HD_ERROR_INVALID_EXTERNAL_HANDLE;
+        return GPU_ERROR_INVALID_EXTERNAL_HANDLE;
     case VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS:
-        return HD_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS;
+        return GPU_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS;
     case VK_ERROR_FRAGMENTATION:
-        return HD_ERROR_FRAGMENTATION;
+        return GPU_ERROR_FRAGMENTATION;
     case VK_PIPELINE_COMPILE_REQUIRED:
-        return HD_PIPELINE_COMPILE_REQUIRED;
+        return GPU_PIPELINE_COMPILE_REQUIRED;
     case VK_ERROR_NOT_PERMITTED:
-        return HD_ERROR_NOT_PERMITTED;
+        return GPU_ERROR_NOT_PERMITTED;
     case VK_ERROR_SURFACE_LOST_KHR:
-        return HD_ERROR_SURFACE_LOST;
+        return GPU_ERROR_SURFACE_LOST;
     case VK_ERROR_NATIVE_WINDOW_IN_USE_KHR:
-        return HD_ERROR_NATIVE_WINDOW_IN_USE;
+        return GPU_ERROR_NATIVE_WINDOW_IN_USE;
     case VK_SUBOPTIMAL_KHR:
-        return HD_SUBOPTIMAL;
+        return GPU_SUBOPTIMAL;
     case VK_ERROR_OUT_OF_DATE_KHR:
-        return HD_ERROR_OUT_OF_DATE;
+        return GPU_ERROR_OUT_OF_DATE;
     case VK_ERROR_INCOMPATIBLE_DISPLAY_KHR:
-        return HD_ERROR_INCOMPATIBLE_DISPLAY;
+        return GPU_ERROR_INCOMPATIBLE_DISPLAY;
     default:
         panic(mv_string("Unexpected vulkan error code reported to convert_error_type"));
     }
 };
 
-String view_error_string(HdError error) {
+String view_error_string(GpuError error) {
     switch(error) {
-    case HD_NOT_READY:
-        return mv_string("HD_NOT_READY");
-    case HD_TIMEOUT:
-        return mv_string("HD_TIMEOUT");
-    case HD_EVENT_SET:
-        return mv_string("HD_EVENT_SET");
-    case HD_EVENT_RESET:
-        return mv_string("HD_EVENT_RESET");
-    case HD_INCOMPLETE:
-        return mv_string("HD_INCOMPLETE");
-    case HD_ERROR_OUT_OF_HOST_MEMORY:
-        return mv_string("HD_ERROR_OUT_OF_HOST_MEMORY");
-    case HD_ERROR_OUT_OF_DEVICE_MEMORY:
-        return mv_string("HD_ERROR_OUT_OF_DEVICE_MEMORY");
-    case HD_ERROR_INITIALIZATION_FAILED:
-        return mv_string("HD_ERROR_INITIALIZATION_FAILED");
-    case HD_ERROR_DEVICE_LOST:
-        return mv_string("HD_ERROR_DEVICE_LOST");
-    case HD_ERROR_MEMORY_MAP_FAILED:
-        return mv_string("HD_ERROR_MEMORY_MAP_FAILED");
-    case HD_ERROR_LAYER_NOT_PRESENT:
-        return mv_string("HD_ERROR_LAYER_NOT_PRESENT");
-    case HD_ERROR_EXTENSION_NOT_PRESENT:
-        return mv_string("HD_ERROR_EXTENSION_NOT_PRESENT");
-    case HD_ERROR_FEATURE_NOT_PRESENT:
-        return mv_string("HD_ERROR_FEATURE_NOT_PRESENT");
-    case HD_ERROR_INCOMPATIBLE_DRIVER:
-        return mv_string("HD_ERROR_INCOMPATIBLE_DRIVER");
-    case HD_ERROR_TOO_MANY_OBJECTS:
-        return mv_string("HD_ERROR_TOO_MANY_OBJECTS");
-    case HD_ERROR_FORMAT_NOT_SUPPORTED:
-        return mv_string("HD_ERROR_FORMAT_NOT_SUPPORTED");
-    case HD_ERROR_FRAGMENTED_POOL:
-        return mv_string("HD_ERROR_FRAGMENTED_POOL");
-    case HD_ERROR_UNKNOWN:
-        return mv_string("HD_ERROR_UNKNOWN");
+    case GPU_NOT_READY:
+        return mv_string("GPU_NOT_READY");
+    case GPU_TIMEOUT:
+        return mv_string("GPU_TIMEOUT");
+    case GPU_EVENT_SET:
+        return mv_string("GPU_EVENT_SET");
+    case GPU_EVENT_RESET:
+        return mv_string("GPU_EVENT_RESET");
+    case GPU_INCOMPLETE:
+        return mv_string("GPU_INCOMPLETE");
+    case GPU_ERROR_OUT_OF_HOST_MEMORY:
+        return mv_string("GPU_ERROR_OUT_OF_HOST_MEMORY");
+    case GPU_ERROR_OUT_OF_DEVICE_MEMORY:
+        return mv_string("GPU_ERROR_OUT_OF_DEVICE_MEMORY");
+    case GPU_ERROR_INITIALIZATION_FAILED:
+        return mv_string("GPU_ERROR_INITIALIZATION_FAILED");
+    case GPU_ERROR_DEVICE_LOST:
+        return mv_string("GPU_ERROR_DEVICE_LOST");
+    case GPU_ERROR_MEMORY_MAP_FAILED:
+        return mv_string("GPU_ERROR_MEMORY_MAP_FAILED");
+    case GPU_ERROR_LAYER_NOT_PRESENT:
+        return mv_string("GPU_ERROR_LAYER_NOT_PRESENT");
+    case GPU_ERROR_EXTENSION_NOT_PRESENT:
+        return mv_string("GPU_ERROR_EXTENSION_NOT_PRESENT");
+    case GPU_ERROR_FEATURE_NOT_PRESENT:
+        return mv_string("GPU_ERROR_FEATURE_NOT_PRESENT");
+    case GPU_ERROR_INCOMPATIBLE_DRIVER:
+        return mv_string("GPU_ERROR_INCOMPATIBLE_DRIVER");
+    case GPU_ERROR_TOO_MANY_OBJECTS:
+        return mv_string("GPU_ERROR_TOO_MANY_OBJECTS");
+    case GPU_ERROR_FORMAT_NOT_SUPPORTED:
+        return mv_string("GPU_ERROR_FORMAT_NOT_SUPPORTED");
+    case GPU_ERROR_FRAGMENTED_POOL:
+        return mv_string("GPU_ERROR_FRAGMENTED_POOL");
+    case GPU_ERROR_UNKNOWN:
+        return mv_string("GPU_ERROR_UNKNOWN");
         // Provided by VK_VERSION_1_0
-    case HD_ERROR_VALIDATION_FAILED:
-        return mv_string("HD_ERROR_VALIDATION_FAILED");
+    case GPU_ERROR_VALIDATION_FAILED:
+        return mv_string("GPU_ERROR_VALIDATION_FAILED");
         // Provided by VK_VERSION_1_1
-    case HD_ERROR_OUT_OF_POOL_MEMORY:
-        return mv_string("HD_ERROR_OUT_OF_POOL_MEMORY");
+    case GPU_ERROR_OUT_OF_POOL_MEMORY:
+        return mv_string("GPU_ERROR_OUT_OF_POOL_MEMORY");
         // Provided by VK_VERSION_1_1
-    case HD_ERROR_INVALID_EXTERNAL_HANDLE:
-        return mv_string("HD_ERROR_INVALID_EXTERNAL_HANDLE");
+    case GPU_ERROR_INVALID_EXTERNAL_HANDLE:
+        return mv_string("GPU_ERROR_INVALID_EXTERNAL_HANDLE");
         // Provided by VK_VERSION_1_2
-    case HD_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS:
-        return mv_string("HD_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS");
+    case GPU_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS:
+        return mv_string("GPU_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS");
         // Provided by VK_VERSION_1_2
-    case HD_ERROR_FRAGMENTATION:
-        return mv_string("HD_ERROR_FRAGMENTATION");
+    case GPU_ERROR_FRAGMENTATION:
+        return mv_string("GPU_ERROR_FRAGMENTATION");
         // Provided by VK_VERSION_1_3
-    case HD_PIPELINE_COMPILE_REQUIRED:
-        return mv_string("HD_PIPELINE_COMPILE_REQUIRED");
+    case GPU_PIPELINE_COMPILE_REQUIRED:
+        return mv_string("GPU_PIPELINE_COMPILE_REQUIRED");
         // Provided by VK_VERSION_1_4
-    case HD_ERROR_NOT_PERMITTED:
-        return mv_string("HD_ERROR_NOT_PERMITTED");
+    case GPU_ERROR_NOT_PERMITTED:
+        return mv_string("GPU_ERROR_NOT_PERMITTED");
         // Provided by VK_KHR_surface
-    case HD_ERROR_SURFACE_LOST:
-        return mv_string("HD_ERROR_SURFACE_LOST");
+    case GPU_ERROR_SURFACE_LOST:
+        return mv_string("GPU_ERROR_SURFACE_LOST");
         // Provided by VK_KHR_surface
-    case HD_ERROR_NATIVE_WINDOW_IN_USE:
-        return mv_string("HD_ERROR_NATIVE_WINDOW_IN_USE");
+    case GPU_ERROR_NATIVE_WINDOW_IN_USE:
+        return mv_string("GPU_ERROR_NATIVE_WINDOW_IN_USE");
 
         // Provided by VK_KHR_swapchain
-    case HD_SUBOPTIMAL:
-        return mv_string("HD_SUBOPTIMAL");
+    case GPU_SUBOPTIMAL:
+        return mv_string("GPU_SUBOPTIMAL");
         // Provided by VK_KHR_swapchain
-    case HD_ERROR_OUT_OF_DATE:
-        return mv_string("HD_ERROR_OUT_OF_DATE");
+    case GPU_ERROR_OUT_OF_DATE:
+        return mv_string("GPU_ERROR_OUT_OF_DATE");
         // Provided by VK_KHR_display_swapchain
-    case HD_ERROR_INCOMPATIBLE_DISPLAY:
-        return mv_string("HD_ERROR_INCOMPATIBLE_DISPLAY");
-    case HD_INCOMPATIBLE_SHADER_BINARY:
-        return mv_string("HD_INCOMPATIBLE_SHADER_BINARY");
+    case GPU_ERROR_INCOMPATIBLE_DISPLAY:
+        return mv_string("GPU_ERROR_INCOMPATIBLE_DISPLAY");
+    case GPU_INCOMPATIBLE_SHADER_BINARY:
+        return mv_string("GPU_INCOMPATIBLE_SHADER_BINARY");
     default:
-        panic(mv_string("Hedron imlementation error: unexpected vulkan error code."));
+        panic(mv_string("GPU imlementation error: unexpected vulkan error code."));
     }
 }
 
-VkCullModeFlags cull_to_vk(HdCull cull) {
+VkCullModeFlags cull_to_vk(GpuCull cull) {
     switch (cull) {
     case CullNone: return VK_CULL_MODE_NONE;
     case CullCW:   return VK_CULL_MODE_BACK_BIT;
@@ -167,7 +167,7 @@ VkCullModeFlags cull_to_vk(HdCull cull) {
     panic(mv_string("unknown cull mode"));
 }
 
-VkCullModeFlags blend_factor_to_vk(HdBlendFactor factor) {
+VkCullModeFlags blend_factor_to_vk(GpuBlendFactor factor) {
     switch (factor) {
     case FactorZero: return VK_BLEND_FACTOR_ZERO;
     case FactorOne: return VK_BLEND_FACTOR_ONE;
@@ -184,7 +184,7 @@ VkCullModeFlags blend_factor_to_vk(HdBlendFactor factor) {
     panic(mv_string("Unknown blend factor."));
 }
 
-VkBlendOp blend_op_to_vk(HdBlendOp op) {
+VkBlendOp blend_op_to_vk(GpuBlendOp op) {
     switch (op) {
     case BlendAdd: return VK_BLEND_OP_ADD;
     case BlendSubtract: return VK_BLEND_OP_SUBTRACT;
@@ -212,7 +212,7 @@ VkAttachmentStoreOp store_op_to_vk(StoreOp op) {
     panic(mv_string("unknown attachment store operation"));
 }
 
-VkFormat format_to_vk(HdFormat format) {
+VkFormat format_to_vk(GpuFormat format) {
     switch (format) {
     case Format_R8_SRGB: return VK_FORMAT_R8_SRGB;
     case Format_RG8_SRGB: return VK_FORMAT_R8G8_SRGB;
@@ -278,7 +278,7 @@ VkFormat format_to_vk(HdFormat format) {
     panic(mv_string("unknown image format"));
 }
 
-VkImageType texshape_to_vk(HdTextureShape type) {
+VkImageType texshape_to_vk(GpuTextureShape type) {
     switch (type) {
     case Tx1d: return VK_IMAGE_TYPE_1D;
     case Tx3d: return VK_IMAGE_TYPE_3D;
@@ -290,7 +290,7 @@ VkImageType texshape_to_vk(HdTextureShape type) {
     return VK_IMAGE_TYPE_MAX_ENUM;
 }
 
-VkImageViewType texshape_to_vk_view(HdTextureShape type) {
+VkImageViewType texshape_to_vk_view(GpuTextureShape type) {
     switch (type) {
     case Tx1d: return VK_IMAGE_VIEW_TYPE_1D;
     case Tx2d: return VK_IMAGE_VIEW_TYPE_2D;
@@ -302,7 +302,7 @@ VkImageViewType texshape_to_vk_view(HdTextureShape type) {
     return VK_IMAGE_VIEW_TYPE_MAX_ENUM;
 }
 
-VkPipelineStageFlags2 stage_to_vk(HdStage stages) {
+VkPipelineStageFlags2 stage_to_vk(GpuStage stages) {
     VkPipelineStageFlags2 result = 0;
     if (stages & StIndirect) result |= VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
     if (stages & StIndexInput) result |= VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
@@ -319,7 +319,7 @@ VkPipelineStageFlags2 stage_to_vk(HdStage stages) {
     return result;
 }
 
-VkAccessFlags2 access_to_vk(HdAccess accesses) {
+VkAccessFlags2 access_to_vk(GpuAccess accesses) {
     VkAccessFlags2 result = 0;
     if (accesses & AccTransferRead) result |= VK_ACCESS_2_TRANSFER_READ_BIT;
     if (accesses & AccTransferWrite) result |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
@@ -342,13 +342,13 @@ VkAccessFlags2 access_to_vk(HdAccess accesses) {
 // 
 // ------------------------------------------------------------
 
-HdTextureFormatInfo get_texture_format_info(HdFormat format) {
+GpuTextureFormatInfo get_texture_format_info(GpuFormat format) {
     switch (format) {
     case Format_R8_SRGB:
     case Format_R8_UNorm:
     case Format_R8_UInt:
     case Format_S8_UInt:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 1,
             .depth = false,
@@ -364,7 +364,7 @@ HdTextureFormatInfo get_texture_format_info(HdFormat format) {
     case Format_R16_UInt:
     case Format_R16_Float:
     case Format_D16_UNorm:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 2,
             .depth = format == Format_D16_UNorm,
@@ -385,7 +385,7 @@ HdTextureFormatInfo get_texture_format_info(HdFormat format) {
     case Format_RG11B10_Float:
     case Format_D24_UNorm_S8_UInt:
     case Format_D32_Float:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 4,
             .depth = format == Format_D24_UNorm_S8_UInt || format == Format_D32_Float,
@@ -397,7 +397,7 @@ HdTextureFormatInfo get_texture_format_info(HdFormat format) {
     case Format_RGBA16_Float:
     case Format_RG32_Float:
     case Format_D32_Float_S8_UInt:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 8,
             .depth = format == Format_D32_Float_S8_UInt,
@@ -405,13 +405,13 @@ HdTextureFormatInfo get_texture_format_info(HdFormat format) {
         };
     case Format_RGB32_UInt:
     case Format_RGB32_Float:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 12,
         };
     case Format_RGBA32_UInt:
     case Format_RGBA32_Float:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 1, .height = 1},
             .bytes_per_block = 16,
         };
@@ -425,15 +425,15 @@ HdTextureFormatInfo get_texture_format_info(HdFormat format) {
     case Format_BC6H_SFloat:
     case Format_BC7_SRGB:
     case Format_BC7_UNorm:
-        return (HdTextureFormatInfo) {
+        return (GpuTextureFormatInfo) {
             .block_extent = {.width = 4, .height = 4},
             .bytes_per_block = 16,
         };
     case Format_Count:
-        return (HdTextureFormatInfo) {};
+        return (GpuTextureFormatInfo) {};
     }
     // TODO: panic??
-    return (HdTextureFormatInfo) {};
+    return (GpuTextureFormatInfo) {};
 }
 
 #endif

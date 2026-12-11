@@ -1,20 +1,20 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
-#include "platform/hedron/internal.h"
+#include "platform/gpu/gpu.h"
+#include "platform/gpu/internal.h"
 
 
-typedef struct HdBackingBuffer {
+typedef struct GpuBackingBuffer {
     VkBuffer buffer;
     VkDeviceMemory memory;
     void* mapped;
     VkDeviceAddress address;
-} HdBackingBuffer;
+} GpuBackingBuffer;
 
-struct HdHeapOwner {
-    HdLogicalDevice* device;
-    HdBackingBuffer backing;
+struct GpuHeapOwner {
+    GpuLogicalDevice* device;
+    GpuBackingBuffer backing;
 };
 
 #define GPU_ALLOCATION_ALIGNMENT 16
@@ -33,10 +33,10 @@ static uint64_t align_up(uint64_t size, uint64_t alignment) {
     return ((size + alignment - 1) / alignment) * alignment;
 }
 
-void create_backing_buffer(HdBackingBuffer* output, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags required,
-                           VkMemoryPropertyFlags preferred, VkMemoryPropertyFlags avoided, HdLogicalDevice* device)  {
-    *output = (HdBackingBuffer){};
-    HdBackingBuffer result = {};
+void create_backing_buffer(GpuBackingBuffer* output, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags required,
+                           VkMemoryPropertyFlags preferred, VkMemoryPropertyFlags avoided, GpuLogicalDevice* device)  {
+    *output = (GpuBackingBuffer){};
+    GpuBackingBuffer result = {};
     const VkBufferCreateInfo buffer_info = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
         .size = size,
@@ -45,7 +45,7 @@ void create_backing_buffer(HdBackingBuffer* output, VkDeviceSize size, VkBufferU
     };
     VkResult vkresult = vkCreateBuffer(device->device, &buffer_info, NULL, &result.buffer);
     if (vkresult != VK_SUCCESS)
-        panic(mv_string("TODO: handle this failure elegantly (hedron)"));
+        panic(mv_string("TODO: handle this failure elegantly (GPU)"));
 
     VkMemoryRequirements requirements = {};
     vkGetBufferMemoryRequirements(device->device, result.buffer, &requirements);
@@ -70,15 +70,15 @@ void create_backing_buffer(HdBackingBuffer* output, VkDeviceSize size, VkBufferU
     };
     vkresult = vkAllocateMemory(device->device, &allocate_info, NULL, &result.memory);
     if (vkresult != VK_SUCCESS)
-        panic(mv_string("TODO: handle this failure elegantly (hedron)"));
+        panic(mv_string("TODO: handle this failure elegantly (GPU)"));
     vkresult = vkBindBufferMemory(device->device, result.buffer, result.memory, 0);
     if (vkresult != VK_SUCCESS)
-        panic(mv_string("TODO: handle this failure elegantly (hedron)"));
+        panic(mv_string("TODO: handle this failure elegantly (GPU)"));
 
     if ((required & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0) {
         vkresult = vkMapMemory(device->device, result.memory, 0, VK_WHOLE_SIZE, 0, &result.mapped);
         if (vkresult != VK_SUCCESS)
-            panic(mv_string("TODO: handle this failure elegantly (hedron)"));
+            panic(mv_string("TODO: handle this failure elegantly (GPU)"));
     }
 
     const VkBufferDeviceAddressInfo address_info = {
@@ -89,7 +89,7 @@ void create_backing_buffer(HdBackingBuffer* output, VkDeviceSize size, VkBufferU
     *output = result;
 }
 
-HdHeap allocate_descriptor_heap(size_t size, MemoryType type, HdLogicalDevice* device) {
+GpuHeap allocate_descriptor_heap(size_t size, MemoryType type, GpuLogicalDevice* device) {
     //GpuHeap Device::allocate_descriptor_heap(VkDeviceSize size, MemoryType memory) noexcept
     //assert(memory == MemoryType::texture_descriptor_heap || memory == MemoryType::sampler_descriptor_heap);
     VkPhysicalDeviceDescriptorHeapPropertiesEXT heap_properties
@@ -108,8 +108,8 @@ HdHeap allocate_descriptor_heap(size_t size, MemoryType type, HdLogicalDevice* d
     const VkDeviceSize alignment_padding = allocation_alignment - 1;
     const VkDeviceSize backing_size = bind_size + alignment_padding;
 
-    HdHeapOwner *heap = mem_alloc(sizeof(HdHeapOwner), device->gpa);
-    *heap = (HdHeapOwner){.device = device};
+    GpuHeapOwner *heap = mem_alloc(sizeof(GpuHeapOwner), device->gpa);
+    *heap = (GpuHeapOwner){.device = device};
 
     create_backing_buffer(
         &heap->backing, backing_size,
@@ -118,7 +118,7 @@ HdHeap allocate_descriptor_heap(size_t size, MemoryType type, HdLogicalDevice* d
 
     const VkDeviceAddress gpu_address = align_up(heap->backing.address, allocation_alignment);
     const VkDeviceSize allocation_offset = gpu_address - heap->backing.address;
-    return (HdHeap) {
+    return (GpuHeap) {
         .host = ((uint8_t*)heap->backing.mapped) + allocation_offset,
         .device = {gpu_address},
         .memsize = size,
@@ -126,7 +126,7 @@ HdHeap allocate_descriptor_heap(size_t size, MemoryType type, HdLogicalDevice* d
     };
 }
 
-HdHeap create_device_heap(size_t size, size_t align, MemoryType type, HdLogicalDevice* device) {
+GpuHeap create_device_heap(size_t size, size_t align, MemoryType type, GpuLogicalDevice* device) {
     if (type == MemoryTextureDescriptor || type == MemorySamplerDescriptor)
         return allocate_descriptor_heap(size, type, device);
 
@@ -149,12 +149,12 @@ HdHeap create_device_heap(size_t size, size_t align, MemoryType type, HdLogicalD
         panic(mv_string("create_gpu_heap received an invalid memory type"));
     }
 
-    HdHeapOwner *owner = mem_alloc(sizeof(HdHeapOwner), device->gpa);
-    *owner = (HdHeapOwner) {
+    GpuHeapOwner *owner = mem_alloc(sizeof(GpuHeapOwner), device->gpa);
+    *owner = (GpuHeapOwner) {
         .device = device,
     };
     create_backing_buffer(&owner->backing, size, UNIVERSAL_BUFFER_USAGE, required, preferred, avoided, device);
-    return (HdHeap) {
+    return (GpuHeap) {
         .host = owner->backing.mapped,
         .device = {owner->backing.address},
         .memsize = size,
@@ -162,12 +162,12 @@ HdHeap create_device_heap(size_t size, size_t align, MemoryType type, HdLogicalD
     };
 }
 
-void destroy_device_heap(HdHeap heap) {
+void destroy_device_heap(GpuHeap heap) {
     // TODO: acquire mutex
     // TODO: release mutex
-    HdLogicalDevice* device = heap.owner->device;
+    GpuLogicalDevice* device = heap.owner->device;
     const VkDevice vkdevice = device->device;
-    const HdBackingBuffer backing = heap.owner->backing;
+    const GpuBackingBuffer backing = heap.owner->backing;
     if (backing.mapped) vkUnmapMemory(vkdevice, backing.memory);
     vkDestroyBuffer(vkdevice, backing.buffer, NULL);
     vkFreeMemory(vkdevice, backing.memory, NULL);

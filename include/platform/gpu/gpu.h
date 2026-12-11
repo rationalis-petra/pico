@@ -1,5 +1,5 @@
-#ifndef __PLATFORM_HEDRON_HEDRON_H
-#define __PLATFORM_HEDRON_HEDRON_H
+#ifndef __PLATFORM_GPU_GPU_H
+#define __PLATFORM_GPU_GPU_H
 
 #include "data/result.h"
 #include "data/option.h"
@@ -13,48 +13,48 @@
  * V2 API
  */
 typedef enum : uint64_t {
-    HD_NOT_READY,
-    HD_TIMEOUT,
-    HD_EVENT_SET,
-    HD_EVENT_RESET,
-    HD_INCOMPLETE,
-    HD_ERROR_OUT_OF_HOST_MEMORY,
-    HD_ERROR_OUT_OF_DEVICE_MEMORY,
-    HD_ERROR_INITIALIZATION_FAILED,
-    HD_ERROR_DEVICE_LOST,
-    HD_ERROR_MEMORY_MAP_FAILED,
-    HD_ERROR_LAYER_NOT_PRESENT,
-    HD_ERROR_EXTENSION_NOT_PRESENT,
-    HD_ERROR_FEATURE_NOT_PRESENT,
-    HD_ERROR_INCOMPATIBLE_DRIVER,
-    HD_ERROR_TOO_MANY_OBJECTS,
-    HD_ERROR_FORMAT_NOT_SUPPORTED,
-    HD_ERROR_FRAGMENTED_POOL,
-    HD_ERROR_UNKNOWN,
-    HD_ERROR_VALIDATION_FAILED,
-    HD_ERROR_OUT_OF_POOL_MEMORY,
-    HD_ERROR_INVALID_EXTERNAL_HANDLE,
-    HD_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS,
-    HD_ERROR_FRAGMENTATION,
-    HD_PIPELINE_COMPILE_REQUIRED,
-    HD_ERROR_NOT_PERMITTED,
-    HD_ERROR_SURFACE_LOST,
-    HD_ERROR_NATIVE_WINDOW_IN_USE,
-    HD_SUBOPTIMAL,
-    HD_ERROR_OUT_OF_DATE,
-    HD_ERROR_INCOMPATIBLE_DISPLAY,
-    HD_INCOMPATIBLE_SHADER_BINARY,
-} HdError;
+    GPU_NOT_READY,
+    GPU_TIMEOUT,
+    GPU_EVENT_SET,
+    GPU_EVENT_RESET,
+    GPU_INCOMPLETE,
+    GPU_ERROR_OUT_OF_HOST_MEMORY,
+    GPU_ERROR_OUT_OF_DEVICE_MEMORY,
+    GPU_ERROR_INITIALIZATION_FAILED,
+    GPU_ERROR_DEVICE_LOST,
+    GPU_ERROR_MEMORY_MAP_FAILED,
+    GPU_ERROR_LAYER_NOT_PRESENT,
+    GPU_ERROR_EXTENSION_NOT_PRESENT,
+    GPU_ERROR_FEATURE_NOT_PRESENT,
+    GPU_ERROR_INCOMPATIBLE_DRIVER,
+    GPU_ERROR_TOO_MANY_OBJECTS,
+    GPU_ERROR_FORMAT_NOT_SUPPORTED,
+    GPU_ERROR_FRAGMENTED_POOL,
+    GPU_ERROR_UNKNOWN,
+    GPU_ERROR_VALIDATION_FAILED,
+    GPU_ERROR_OUT_OF_POOL_MEMORY,
+    GPU_ERROR_INVALID_EXTERNAL_HANDLE,
+    GPU_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS,
+    GPU_ERROR_FRAGMENTATION,
+    GPU_PIPELINE_COMPILE_REQUIRED,
+    GPU_ERROR_NOT_PERMITTED,
+    GPU_ERROR_SURFACE_LOST,
+    GPU_ERROR_NATIVE_WINDOW_IN_USE,
+    GPU_SUBOPTIMAL,
+    GPU_ERROR_OUT_OF_DATE,
+    GPU_ERROR_INCOMPATIBLE_DISPLAY,
+    GPU_INCOMPATIBLE_SHADER_BINARY,
+} GpuError;
 
-String view_error_string(HdError error);
+String view_error_string(GpuError error);
 
 typedef struct {
     Result_t type;
     union {
         void* val;
-        HdError error;
+        GpuError error;
     };
-} HdPtrResult;
+} GpuPtrResult;
 
 // forward-declaration of window (platform/window/window.h)
 struct PlWindow;
@@ -62,39 +62,39 @@ struct PlWindow;
 typedef struct {
     uint32_t width;
     uint32_t height;
-} HdExtent;
+} GpuExtent;
 
 typedef struct {
     uint32_t width;
     uint32_t height;
     uint32_t depth;
-} HdExtent3D;
+} GpuExtent3D;
 
 // Instances
-typedef struct HdInstance HdInstance;
-HdPtrResult create_hedron_instance(Allocator* a);
-void teardown_hedron_instance(HdInstance* instance);
+typedef struct GpuInstance GpuInstance;
+GpuPtrResult create_gpu_instance(Allocator* a);
+void teardown_gpu_instance(GpuInstance* instance);
 
 // Window System Interaction Surfaces
-//typedef struct HdSurface HdSurface;
-//HdPtrResult create_window_surface(struct PlWindow* window, HdInstance* instance);
-//void destroy_window_surface(HdSurface* surface);
+//typedef struct GpuSurface GpuSurface;
+//GpuPtrResult create_window_surface(struct PlWindow* window, GpuInstance* instance);
+//void destroy_window_surface(GpuSurface* surface);
 
 // Physical & Logical Devices
-typedef struct HdPhysicalDevice HdPhysicalDevice;
-typedef struct HdLogicalDevice HdLogicalDevice;
+typedef struct GpuPhysicalDevice GpuPhysicalDevice;
+typedef struct GpuLogicalDevice GpuLogicalDevice;
 
 typedef enum : uint64_t {
-    HdDeviceOther,
-    HdDeviceIntegratedGPU,
-    HdDeviceDiscreteGPU,
-    HdDeviceVirtualGPU,
-    HdDeviceCPU,
-} HdDeviceType;
+    GpuDeviceOther,
+    GpuDeviceIntegratedGPU,
+    GpuDeviceDiscreteGPU,
+    GpuDeviceVirtualGPU,
+    GpuDeviceCPU,
+} GpuDeviceType;
 
 typedef struct {
     String name;
-    HdDeviceType device_type;
+    GpuDeviceType device_type;
     uint64_t max_push_data_size;
     uint64_t texture_descriptor_size;
     uint64_t sampler_descriptor_size;
@@ -103,16 +103,16 @@ typedef struct {
     bool texture_compression_bc;
     bool texture_compression_astc;
     bool storage_input_output16;
-} HdDeviceInfo;
+} GpuDeviceInfo;
 
-PtrSlice get_physical_devices(HdInstance* instance, Allocator* a);
-HdDeviceInfo get_device_info(HdPhysicalDevice* device);
+PtrSlice get_physical_devices(GpuInstance* instance, Allocator* a);
+GpuDeviceInfo get_device_info(GpuPhysicalDevice* device);
 
-HdPtrResult create_logical_device(HdPhysicalDevice* device, HdInstance* instance);
-void destroy_logical_device(HdLogicalDevice* device);
+GpuPtrResult create_logical_device(GpuPhysicalDevice* device, GpuInstance* instance);
+void destroy_logical_device(GpuLogicalDevice* device);
 
-HdPhysicalDevice* get_physical_device(HdLogicalDevice* device);
-uint32_t get_texture_heap_alignment(HdLogicalDevice* device);
+GpuPhysicalDevice* get_physical_device(GpuLogicalDevice* device);
+uint32_t get_texture_heap_alignment(GpuLogicalDevice* device);
 
 // Swapchain & Render Views
 // -------------------------
@@ -121,16 +121,16 @@ uint32_t get_texture_heap_alignment(HdLogicalDevice* device);
 // render into from the swapchain.
 // TODO: determine how much complexity from the swapchain we want here, or
 // whether we want it elsewhere? (window api?)
-typedef struct HdSwapchain HdSwapchain;
-typedef struct HdFrame HdFrame;
-HdPtrResult create_swapchain(HdLogicalDevice* device, struct PlWindow* window);
-void destroy_swapchain(HdSwapchain* swapchain);
+typedef struct GpuSwapchain GpuSwapchain;
+typedef struct GpuFrame GpuFrame;
+GpuPtrResult create_swapchain(GpuLogicalDevice* device, struct PlWindow* window);
+void destroy_swapchain(GpuSwapchain* swapchain);
 
-typedef struct HdRenderView HdRenderView;
-HdRenderView* next_frame(HdSwapchain* swapchain);
+typedef struct GpuRenderView GpuRenderView;
+GpuRenderView* next_frame(GpuSwapchain* swapchain);
 // TODO: why isn't the surface notifying us that is should be resized??
-void resize_notify(HdSwapchain* swapchain, HdExtent extent);
-void present(HdSwapchain* swapchain);
+void resize_notify(GpuSwapchain* swapchain, GpuExtent extent);
+void present(GpuSwapchain* swapchain);
 
 // Memory & Resources
 // ------------
@@ -153,14 +153,14 @@ typedef struct {
     uint64_t size; // Number of bytes
 } DeviceRange;
 
-typedef struct HdHeapOwner HdHeapOwner;
+typedef struct GpuHeapOwner GpuHeapOwner;
 
 typedef struct {
    void* host;
    DeviceAddress device;
    size_t memsize;
-   HdHeapOwner *owner;
-} HdHeap;
+   GpuHeapOwner *owner;
+} GpuHeap;
 
 typedef enum : uint64_t {
   MemoryCpuVisible,
@@ -170,8 +170,8 @@ typedef enum : uint64_t {
   MemorySamplerDescriptor,
 } MemoryType;
 
-HdHeap create_device_heap(size_t size, size_t align, MemoryType type, HdLogicalDevice* device);
-void destroy_device_heap(HdHeap address);
+GpuHeap create_device_heap(size_t size, size_t align, MemoryType type, GpuLogicalDevice* device);
+void destroy_device_heap(GpuHeap address);
 
 //  Textures
 // ------------
@@ -236,18 +236,18 @@ typedef enum : uint64_t {
     Format_BC7_UNorm,
     // Not a real format, just used to keep track of the number of formats.
     Format_Count,
-} HdFormat;
+} GpuFormat;
 
-OPTION_TYPE(HdFormat, HdFormat);
+OPTION_TYPE(GpuFormat, GpuFormat);
 
 typedef struct {
-    HdExtent block_extent;
+    GpuExtent block_extent;
     uint32_t bytes_per_block;
     bool depth;
     bool stencil;
-} HdTextureFormatInfo;
+} GpuTextureFormatInfo;
 
-HdTextureFormatInfo get_texture_format_info(HdFormat format);
+GpuTextureFormatInfo get_texture_format_info(GpuFormat format);
 
 typedef enum : uint64_t {
     OpNever,
@@ -258,12 +258,12 @@ typedef enum : uint64_t {
     OpNotEqual,
     OpGreaterEqual,
     OpAlways
-} HdCompOp;
-OPTION_TYPE(HdCompOp, HdCompOp);
+} GpuCompOp;
+OPTION_TYPE(GpuCompOp, GpuCompOp);
 
 typedef enum : uint64_t {
     Tx1d, Tx2d, Tx3d, TxCube, Tx2dArray, TxCubeArray,
-} HdTextureShape;
+} GpuTextureShape;
 
 typedef enum : uint64_t {
     UsageNone                   = 0x0,
@@ -273,92 +273,92 @@ typedef enum : uint64_t {
     UsageDepthStencilAttachment = 0x8,
     UsageTransferSource         = 0x10,
     UsageTransferDestination    = 0x20,
-} HdTextureUsage;
+} GpuTextureUsage;
 
-typedef struct HdTexture HdTexture;
-typedef struct HdTextureHeapOwner HdTextureHeapOwner;
+typedef struct GpuTexture GpuTexture;
+typedef struct GpuTextureHeapOwner GpuTextureHeapOwner;
 
 typedef struct {
-    HdTextureHeapOwner* owner;
+    GpuTextureHeapOwner* owner;
     size_t memsize;
-} HdTextureHeap;
+} GpuTextureHeap;
 
 typedef struct {
-    HdTextureShape shape;
+    GpuTextureShape shape;
     uint32_t extent[3];
     uint32_t mip_levels;
     uint32_t layer_count;
-    HdFormat format;
+    GpuFormat format;
     bool mutable_format;
-    HdTextureUsage usage;
-} HdTextureDescription;
+    GpuTextureUsage usage;
+} GpuTextureDescription;
 
 typedef struct {
     uint32_t mip_level;
     uint32_t base_slice; // Physical array slice; cube faces are individual slices.
     uint32_t slice_count; // Zero selects every remaining physical slice.
-    HdExtent3D offset;
-    HdExtent3D extent; // Zero components select the remaining mip extent.
+    GpuExtent3D offset;
+    GpuExtent3D extent; // Zero components select the remaining mip extent.
     uint64_t row_pitch_bytes;   // Zero is tightly packed.
     uint64_t slice_pitch_bytes; // Zero is tightly packed.
 } TextureCopyDesc;
 
 typedef enum : uint64_t {
     TDescSampled, TDescStorage
-} HdTextureDescriptorType;
+} GpuTextureDescriptorType;
 
 typedef enum : uint64_t {
     TxAAutomatic,  TxAColour, TxADepth, TxAStencil
-} HdTextureAspect;
+} GpuTextureAspect;
 
 typedef struct {
-    HdFormatOption format; // Undefined inherits the texture format.
-    HdTextureAspect aspect; // Automatic selects color, or depth before stencil.
+    GpuFormatOption format; // Undefined inherits the texture format.
+    GpuTextureAspect aspect; // Automatic selects color, or depth before stencil.
     uint32_t base_mip;
     uint32_t mip_count; // Zero selects every remaining mip level.
     uint32_t base_layer; // Vulkan array layer; cube faces are individual layers.
     uint32_t layer_count; // Vulkan array layers; zero selects every remaining layer.
-} HdTextureDescriptorDescription;
+} GpuTextureDescriptorDescription;
 
 typedef enum : uint64_t {
     AMRepeat, AMMirroredRepeat, AMClampToEdge
-} HdAddressMode;
+} GpuAddressMode;
 
 typedef enum : uint64_t {
     Nearest, Linear,
-} HdFilter;
+} GpuFilter;
 
 typedef struct {
-    HdFilter min_filter;
-    HdFilter mag_filter;
-    HdFilter mip_filter;
-    HdAddressMode address_u;
-    HdAddressMode address_v;
-    HdAddressMode address_w;
+    GpuFilter min_filter;
+    GpuFilter mag_filter;
+    GpuFilter mip_filter;
+    GpuAddressMode address_u;
+    GpuAddressMode address_v;
+    GpuAddressMode address_w;
     bool anisotropic;
-    HdCompOpOption comp;
-} HdSamplerDescription;
+    GpuCompOpOption comp;
+} GpuSamplerDescription;
 
 typedef struct {
     uint32_t mip_level;
     uint32_t slice; // Physical array slice; cube faces are individual slices.
-} HdRenderViewDescription;
+} GpuRenderViewDescription;
 
-HdTextureHeap create_texture_heap(size_t memsize, HdLogicalDevice* device);
-void destroy_texture_heap(HdTextureHeap heap);
+GpuTextureHeap create_texture_heap(size_t memsize, GpuLogicalDevice* device);
+void destroy_texture_heap(GpuTextureHeap heap);
 
-SizeAlign get_texture_size_align(HdTextureDescription desc, HdLogicalDevice* device);
-HdTexture* create_texture(HdTextureDescription desc, HdTextureHeap heap, uint64_t offset);
-void destroy_texture(HdTexture* texture);
+SizeAlign get_texture_size_align(GpuTextureDescription desc, GpuLogicalDevice* device);
+GpuTexture* create_texture(GpuTextureDescription desc, GpuTextureHeap heap, uint64_t offset);
+void destroy_texture(GpuTexture* texture);
 
-HdRenderView* create_render_view(HdTexture* texture, HdRenderViewDescription desc);
-void destroy_render_view(HdRenderView* render_view);
+GpuRenderView* create_render_view(GpuTexture* texture, GpuRenderViewDescription desc);
+void destroy_render_view(GpuRenderView* render_view);
 
-void write_texture_descriptor(void* cpu_destination, HdTexture* texture,
-                              HdTextureDescriptorType type,
-                              HdTextureDescriptorDescription desc,
-                              HdLogicalDevice* device);
-void write_sampler_descriptor(void* cpu_destination, HdSamplerDescription desc, HdLogicalDevice* device);
+void write_texture_descriptor(void* cpu_destination, GpuTexture* texture,
+                              GpuTextureDescriptorType type,
+                              GpuTextureDescriptorDescription desc,
+                              GpuLogicalDevice* device);
+void write_sampler_descriptor(void* cpu_destination, GpuSamplerDescription desc, GpuLogicalDevice* device);
 
 
 //  Pipelines
@@ -368,7 +368,7 @@ typedef enum : uint64_t {
   CullCW,
   CullAll,
   CullNone,
-} HdCull;
+} GpuCull;
 
 typedef enum : uint64_t {
   BlendAdd,
@@ -376,7 +376,7 @@ typedef enum : uint64_t {
   BlendRevSubtract,
   BlendMin,
   BlendMax,
-} HdBlendOp;
+} GpuBlendOp;
 
 typedef enum : uint64_t {
   FactorZero,
@@ -390,65 +390,65 @@ typedef enum : uint64_t {
   FactorOneMinusSrcAlpha,
   FactorOneMinusDstAlpha,
   FactorSrcAlphaSaturate,
-} HdBlendFactor;
+} GpuBlendFactor;
 
 typedef struct {
-    HdBlendFactor source;
-    HdBlendFactor destination;
-    HdBlendOp operation;
+    GpuBlendFactor source;
+    GpuBlendFactor destination;
+    GpuBlendOp operation;
 } BlendComponentState;
 
 typedef struct {
     BlendComponentState colour;
     BlendComponentState alpha;
-} HdBlendState;
-OPTION_TYPE(HdBlendState, HdBlendState);
+} GpuBlendState;
+OPTION_TYPE(GpuBlendState, GpuBlendState);
 
 typedef struct {
-    HdFormat format;
-    HdBlendStateOption blend;
+    GpuFormat format;
+    GpuBlendStateOption blend;
     uint8_t write_mask;
-} HdColourTarget;
-SLICE_TYPE(HdColourTarget, HdColourTarget);
+} GpuColourTarget;
+SLICE_TYPE(GpuColourTarget, GpuColourTarget);
 
 typedef struct {
     float constant;
     float clamp;
     float slope;
-} HdDepthBias;
-OPTION_TYPE(HdDepthBias, HdDepthBias);
+} GpuDepthBias;
+OPTION_TYPE(GpuDepthBias, GpuDepthBias);
 
 typedef struct {
-    HdCull cull;
-    HdFormatOption depth_format;
-    HdDepthBiasOption depth_bias;
-    HdFormatOption stencil_format;
-    HdColourTargetSlice colour_targets;
-} HdRasterDescription;
+    GpuCull cull;
+    GpuFormatOption depth_format;
+    GpuDepthBiasOption depth_bias;
+    GpuFormatOption stencil_format;
+    GpuColourTargetSlice colour_targets;
+} GpuRasterDescription;
 
-typedef struct HdPipeline HdPipeline;
-HdPipeline* create_compute_pipeline(U32Slice computeIR, HdLogicalDevice* device);
-HdPipeline* create_graphics_pipeline(U32Slice vertexIR, U32Slice pixelIR, HdRasterDescription desc, bool is_meshlet, HdLogicalDevice* device);
-void destroy_pipeline(HdPipeline* pipeline, HdLogicalDevice* device);
+typedef struct GpuPipeline GpuPipeline;
+GpuPipeline* create_compute_pipeline(U32Slice computeIR, GpuLogicalDevice* device);
+GpuPipeline* create_graphics_pipeline(U32Slice vertexIR, U32Slice pixelIR, GpuRasterDescription desc, bool is_meshlet, GpuLogicalDevice* device);
+void destroy_pipeline(GpuPipeline* pipeline, GpuLogicalDevice* device);
 
 // Semaphores
 // -----------
 // 
-typedef struct HdSemaphore HdSemaphore;
-HdSemaphore* create_semaphore(HdLogicalDevice* device, uint64_t init_value);
-void wait_semaphore(HdLogicalDevice* device, HdSemaphore* sema, uint64_t value);
-void destroy_semaphore(HdLogicalDevice* device, HdSemaphore* sema);
+typedef struct GpuSemaphore GpuSemaphore;
+GpuSemaphore* create_semaphore(GpuLogicalDevice* device, uint64_t init_value);
+void wait_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema, uint64_t value);
+void destroy_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema);
 
 // Get & Submit Command Buffers
 // ---------------------------------
 // In Vulkan, queues are created at the same time as devices. 
-// The Hedron API creates a single queue associated with the device, 
+// The GPU API creates a single queue associated with the device, 
 // meaning that we can just submit commands directly to the device. In the future, this
 // may be expanded, if the flexibility of multible queues is justified.
-typedef struct HdCommandBuffer HdCommandBuffer;
+typedef struct GpuCommandBuffer GpuCommandBuffer;
 
-HdCommandBuffer* start_recording_commands(HdLogicalDevice* device);
-void submit_commands(HdLogicalDevice* device, PtrSlice command_buffers, HdSemaphore* semaphore, uint64_t value);
+GpuCommandBuffer* start_recording_commands(GpuLogicalDevice* device);
+void submit_commands(GpuLogicalDevice* device, PtrSlice command_buffers, GpuSemaphore* semaphore, uint64_t value);
 
 // Commands
 // ---------
@@ -485,7 +485,7 @@ typedef enum : uint64_t {
     StTransfer =          1 << 9,
     StHost =              1 << 10, // Barrier destination only, paired with host_read.
     StAllCommands =       1 << 11, // All GPU command stages; excludes host.
-} HdStage;
+} GpuStage;
 
 // TODO: acceleration structure.
 typedef enum : uint64_t {
@@ -502,14 +502,14 @@ typedef enum : uint64_t {
     AccIndexRead =         1 << 9,
     AccHostRead =          1 << 10,
     AccDescriptorRead =    1 << 11,
-} HdAccess; 
+} GpuAccess; 
 
 // TODO: investigate what signals need adding (if any)
 typedef enum : uint64_t {
   SignalAtomicSet,
   SignalAtomicMax,
   SignalAtomicOr
-} HdSignal;
+} GpuSignal;
 
 typedef enum : uint64_t {
     LOpLoad,
@@ -530,34 +530,34 @@ typedef struct {
 } Vec4f;
 
 typedef struct {
-    HdRenderView* render_view;
+    GpuRenderView* render_view;
     LoadOp load;
     StoreOp store;
     Vec4f clear;
-} HdColourAttachment;
-SLICE_TYPE(HdColourAttachment, ColourAttachment)
+} GpuColourAttachment;
+SLICE_TYPE(GpuColourAttachment, ColourAttachment)
 
 typedef struct {
-    HdRenderView* render_view;
+    GpuRenderView* render_view;
     LoadOp load;
     StoreOp store;
     float clear;
-} HdDepthAttachment;
-OPTION_TYPE(HdDepthAttachment, HdDepthAttachment)
+} GpuDepthAttachment;
+OPTION_TYPE(GpuDepthAttachment, GpuDepthAttachment)
 
 typedef struct {
-    HdRenderView* render_view;
+    GpuRenderView* render_view;
     LoadOp load;
     StoreOp store;
     uint8_t clear;
-} HdStencilAttachment;
-OPTION_TYPE(HdStencilAttachment, HdStencilAttachment)
+} GpuStencilAttachment;
+OPTION_TYPE(GpuStencilAttachment, GpuStencilAttachment)
 
 typedef struct {
     ColourAttachmentSlice colours;
-    HdDepthAttachmentOption depth;
-    HdStencilAttachmentOption stencil;
-} HdRenderDesc;
+    GpuDepthAttachmentOption depth;
+    GpuStencilAttachmentOption stencil;
+} GpuRenderDesc;
 
 typedef enum {IdxU16, IdxU32} IndexType;
 
@@ -566,9 +566,9 @@ typedef enum {IdxU16, IdxU32} IndexType;
  * a command buffer recording, whereas (I think) the signal after/wait before
  * can be used between queues? (maybe??)
  */
-void barrier(HdCommandBuffer* cb, HdStage before, HdAccess before_access, HdStage after, HdAccess after_access);
-//void signal_after(HdCommandBuffer* cb, HdStage before, void *ptrGpu, uint64_t value, HdSignal signal);
-//void wait_before(HdCommandBuffer* cb, HdStage after, void *ptrGpu, uint64_t value, HdCompOp op, HdHazardFlags hazards, uint64_t mask);
+void barrier(GpuCommandBuffer* cb, GpuStage before, GpuAccess before_access, GpuStage after, GpuAccess after_access);
+//void signal_after(GpuCommandBuffer* cb, GpuStage before, void *ptrGpu, uint64_t value, GpuSignal signal);
+//void wait_before(GpuCommandBuffer* cb, GpuStage after, void *ptrGpu, uint64_t value, GpuCompOp op, GpuHazardFlags hazards, uint64_t mask);
 
 typedef struct {
     float x;
@@ -577,17 +577,17 @@ typedef struct {
     float height;
     float min_depth;
     float max_depth;
-} HdViewport;
+} GpuViewport;
 
 typedef struct {
     int32_t x;
     int32_t y;
     uint32_t width;
     uint32_t height;
-} HdScissor;
+} GpuScissor;
 
 typedef struct {
-    HdCompOp compare;
+    GpuCompOp compare;
     StencilOp fail;
     StencilOp pass;
     StencilOp depth_fail;
@@ -597,26 +597,26 @@ typedef struct {
 typedef struct {
     bool depth_test;
     bool depth_write;
-    HdCompOp depth_compare;
+    GpuCompOp depth_compare;
     bool stencil_test;
     uint8_t stencil_read_mask;
     uint8_t stencil_write_mask;
     StencilFaceState front;
     StencilFaceState back;
-} HdDepthStencilState;
+} GpuDepthStencilState;
 
 // Generic commands: pipeline etc.
-void set_pipeline(HdCommandBuffer* cb, HdPipeline* pipeline);
-void set_viewport(HdCommandBuffer* cb, HdViewport viewport);
-void set_scissor(HdCommandBuffer* cb, HdScissor scissor);
-void set_depth_stencil(HdCommandBuffer* cb, HdDepthStencilState depth_stencil);
+void set_pipeline(GpuCommandBuffer* cb, GpuPipeline* pipeline);
+void set_viewport(GpuCommandBuffer* cb, GpuViewport viewport);
+void set_scissor(GpuCommandBuffer* cb, GpuScissor scissor);
+void set_depth_stencil(GpuCommandBuffer* cb, GpuDepthStencilState depth_stencil);
 
-void set_texture_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap);
-void set_sampler_descriptor_heap(HdCommandBuffer* commands, DeviceRange heap);
+void set_texture_descriptor_heap(GpuCommandBuffer* commands, DeviceRange heap);
+void set_sampler_descriptor_heap(GpuCommandBuffer* commands, DeviceRange heap);
 
-void copy_memory(HdCommandBuffer* cb, DeviceRange source, DeviceRange destination);
-void copy_memory_to_texture(HdCommandBuffer* cb, DeviceRange source, HdTexture* destination, TextureCopyDesc copy);
-void copy_texture_to_memory(HdCommandBuffer* cb, HdTexture* source, DeviceRange destination, TextureCopyDesc copy);
+void copy_memory(GpuCommandBuffer* cb, DeviceRange source, DeviceRange destination);
+void copy_memory_to_texture(GpuCommandBuffer* cb, DeviceRange source, GpuTexture* destination, TextureCopyDesc copy);
+void copy_texture_to_memory(GpuCommandBuffer* cb, GpuTexture* source, DeviceRange destination, TextureCopyDesc copy);
 
 // Dispatch Shaders (graphics/compute)
 typedef struct {
@@ -624,26 +624,26 @@ typedef struct {
     uint32_t y;
     uint32_t z;
 } UVec3;
-void dispatch(HdCommandBuffer* cb, U8Slice data, UVec3 group_count);
-void dispatch_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments);
+void dispatch(GpuCommandBuffer* cb, U8Slice data, UVec3 group_count);
+void dispatch_indirect(GpuCommandBuffer* cb, U8Slice data, DeviceRange arguments);
 
-void draw(HdCommandBuffer *commands, U8Slice data,
+void draw(GpuCommandBuffer *commands, U8Slice data,
           uint32_t vertex_count, uint32_t instance_count,
           uint32_t first_vertex, uint32_t first_instance);
-void draw_indexed(HdCommandBuffer *cb, U8Slice data, DeviceRange indices,
+void draw_indexed(GpuCommandBuffer *cb, U8Slice data, DeviceRange indices,
                   IndexType type, uint32_t index_count, uint32_t instance_count,
                   uint32_t first_index, int32_t vertex_offset,
                   uint32_t first_instance);
-void draw_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange arguments, uint32_t draw_count, uint32_t stride);
-void draw_indexed_indirect(HdCommandBuffer* cb, U8Slice data, DeviceRange indices,
+void draw_indirect(GpuCommandBuffer* cb, U8Slice data, DeviceRange arguments, uint32_t draw_count, uint32_t stride);
+void draw_indexed_indirect(GpuCommandBuffer* cb, U8Slice data, DeviceRange indices,
                            IndexType type, DeviceRange arguments,
                            uint32_t draw_count, uint32_t stride);
 
 // Graphics Commands
-void start_render_pass(HdCommandBuffer* cb, HdRenderDesc desc);
-void end_render_pass(HdCommandBuffer* cb);
+void start_render_pass(GpuCommandBuffer* cb, GpuRenderDesc desc);
+void end_render_pass(GpuCommandBuffer* cb);
 
-//void set_depth_stencil_state(HdCommandBuffer* cb, GpuDepthStencilState state);
-//void set_blend_state(HdCommandBuffer* cb, GpuBlendState state); 
+//void set_depth_stencil_state(GpuCommandBuffer* cb, GpuDepthStencilState state);
+//void set_blend_state(GpuCommandBuffer* cb, GpuBlendState state); 
 
 #endif

@@ -27,7 +27,7 @@
 #include "data/meta/array_header.h"
 #include "data/meta/amap_header.h"
 
-#include "platform/hedron/hedron.h"
+#include "platform/gpu/gpu.h"
 #include "platform/window/internal.h"
 
 #define MAX_COLOUR_ATTACHMENTS 8
@@ -35,53 +35,53 @@
 #define FORMAT_COUNT ((uint32_t)Format_Count)
 
 // Instance & Devices
-struct HdInstance {
+struct GpuInstance {
     VkInstance vk_instance;
     Allocator* gpa;
 
     size_t num_devices;
-    HdPhysicalDevice* devices;
+    GpuPhysicalDevice* devices;
 };
 
 // Use this to store device properties, so when we need them we don't have to
 // re-query the API. 
-struct HdPhysicalDevice {
+struct GpuPhysicalDevice {
     VkPhysicalDevice device;
     VkPhysicalDeviceProperties properties;
     VkPhysicalDeviceMemoryProperties memory_properties;
     VkPhysicalDeviceDescriptorHeapPropertiesEXT heap_properties;
 
-    HdDeviceInfo info; 
+    GpuDeviceInfo info; 
 };
 
 typedef struct {
     VkQueue queue;
     uint32_t queue_family;
-    HdLogicalDevice* device;
-} HdQueue;
+    GpuLogicalDevice* device;
+} GpuQueue;
 
-struct HdCommandBuffer {
-    HdQueue* queue;
+struct GpuCommandBuffer {
+    GpuQueue* queue;
     VkCommandBuffer buffer;
 
     // TODO: investigate the following
     // Each command buffer owns its' own pool so recording needs no
     // cross-thread synchronization
     VkCommandPool pool;
-    HdLogicalDevice* device;
+    GpuLogicalDevice* device;
 
     // State
-    HdPipeline* current_pipeline;
+    GpuPipeline* current_pipeline;
     bool rendering;
 };
 
 typedef struct {
-    HdCommandBuffer* commands;
+    GpuCommandBuffer* commands;
     uint64_t value;
 } PendingBuffer;
 
 ARRAY_HEADER(PendingBuffer, pbuf, PendingBuffer);
-AMAP_HEADER(HdSemaphore*, PendingBufferArray, sem_bufs, SemBufs);
+AMAP_HEADER(GpuSemaphore*, PendingBufferArray, sem_bufs, SemBufs);
 
 typedef struct {
     PFN_vkWriteSamplerDescriptorsEXT vkWriteSamplerDescriptorsEXT;
@@ -99,30 +99,30 @@ typedef struct {
     PFN_vkCmdCopyImageToMemoryKHR vkCmdCopyImageToMemoryKHR;
 } DeviceFunctions;
 
-typedef struct HdTextureInitializationList HdTextureInitializationList;
-typedef struct HdTextureInitialization HdTextureInitialization;
+typedef struct GpuTextureInitializationList GpuTextureInitializationList;
+typedef struct GpuTextureInitialization GpuTextureInitialization;
 
-struct HdTextureInitialization {
+struct GpuTextureInitialization {
     VkImage image;
     VkImageAspectFlags aspect_mask;
     uint32_t mip_levels;
     uint32_t array_layers;
-    HdTextureInitialization* previous;
-    HdTextureInitialization* next;
-    HdTextureInitializationList* owner;
+    GpuTextureInitialization* previous;
+    GpuTextureInitialization* next;
+    GpuTextureInitializationList* owner;
 };
 
-struct HdTextureInitializationList {
-    HdTextureInitialization* first;
-    HdTextureInitialization* last;
+struct GpuTextureInitializationList {
+    GpuTextureInitialization* first;
+    GpuTextureInitialization* last;
 };
 
-void append_texture_initialization(HdTextureInitializationList* list, HdTextureInitialization* initialization);
-void remove_texture_initialization(HdTextureInitialization* initialization);
+void append_texture_initialization(GpuTextureInitializationList* list, GpuTextureInitialization* initialization);
+void remove_texture_initialization(GpuTextureInitialization* initialization);
 
-struct HdLogicalDevice {
+struct GpuLogicalDevice {
     VkDevice device;
-    HdInstance* instance;
+    GpuInstance* instance;
     Allocator* gpa; // Allocator is accessed often, so keep it high up.
 
     PtrArray swapchains;
@@ -140,12 +140,12 @@ struct HdLogicalDevice {
     PtrArray usable_buffers;
     SemBufsAMap pending_buffers;
 
-    HdQueue queue;
-    HdTextureInitializationList pending_texture_initializations;
+    GpuQueue queue;
+    GpuTextureInitializationList pending_texture_initializations;
     
     // Instead of needing to re-query the physical device for it's properties,
     // we store them here. We also store some cached data about the device
-    HdPhysicalDevice* physical_device;
+    GpuPhysicalDevice* physical_device;
     VkFormatFeatureFlags2* format_features;
     uint32_t texture_memory_type;
     uint32_t texture_heap_alignment;
@@ -155,14 +155,14 @@ struct HdLogicalDevice {
 };
 
 // called during device creation
-void initialize_pipeline_layouts(HdLogicalDevice* device);
-void deinitialize_pipeline_layouts(HdLogicalDevice* device);
+void initialize_pipeline_layouts(GpuLogicalDevice* device);
+void deinitialize_pipeline_layouts(GpuLogicalDevice* device);
 
 // Surfaces
-struct HdSurface {
+struct GpuSurface {
     VkSurfaceKHR surface;
     PlWindow* window;
-    HdInstance* instance;
+    GpuInstance* instance;
 };
 
 typedef struct {
@@ -170,23 +170,23 @@ typedef struct {
     VkSemaphore rendered;
     VkFence presented;
     bool present_pending;
-} HdPresentContext;
+} GpuPresentContext;
 
-struct HdRenderView { 
-    HdLogicalDevice* device;
+struct GpuRenderView { 
+    GpuLogicalDevice* device;
     VkImageView image_view;
-    HdExtent extent;
-    HdSwapchain* swapchain;
+    GpuExtent extent;
+    GpuSwapchain* swapchain;
 };
 
 // Swapchain
-struct HdSwapchain {
+struct GpuSwapchain {
     // Context 
     VkSwapchainKHR swapchain;
     VkSurfaceKHR surface;
     PlWindow* window;
-    HdLogicalDevice* device;
-    HdExtent extent;
+    GpuLogicalDevice* device;
+    GpuExtent extent;
 
     // Current State - will change as program executes
     uint32_t next_present_context;
@@ -198,8 +198,8 @@ struct HdSwapchain {
     // Needed for wrapping presentation/submission cleanly
     uint32_t num_images;
     VkImage* images;
-    HdRenderView* render_views;
-    HdPresentContext* present_contexts;
+    GpuRenderView* render_views;
+    GpuPresentContext* present_contexts;
     // When uninitialized, images will have layout 'undefined'. 
     // After that, they will have layout 'present source'. We need this
     // information, so store it here.
@@ -211,55 +211,55 @@ struct HdSwapchain {
     // buffer which is rendering to the swapchain.
     // If the swapchain has been claimed by a different command buffer, we
     // return an error.
-    HdCommandBuffer* claimed_by;
+    GpuCommandBuffer* claimed_by;
 };
 
 // Textures
-struct HdTexture {
-    HdLogicalDevice* device;
+struct GpuTexture {
+    GpuLogicalDevice* device;
     VkImage image;
     uint32_t width;
     uint32_t height;
     uint32_t depth;
     uint32_t layer_count;
-    HdTextureShape shape;
-    HdFormat format;
-    HdTextureInitialization initialization;
+    GpuTextureShape shape;
+    GpuFormat format;
+    GpuTextureInitialization initialization;
 };
 
 // Pipeline
-struct HdPipeline {
+struct GpuPipeline {
     VkPipeline pipeline;
     VkPipelineBindPoint bind_point;
 };
 
 // Semaphores
-struct HdSemaphore {
+struct GpuSemaphore {
     VkSemaphore semaphore;
 };
 
 // Conversions & Utility, used by internal functions
-HdError convert_error_type(VkResult desc);
-#define CHECK_RESULT(result) {if (result != VK_SUCCESS) { return (HdPtrResult) { .type = Err, .error = convert_error_type(result),};}};
+GpuError convert_error_type(VkResult desc);
+#define CHECK_RESULT(result) {if (result != VK_SUCCESS) { return (GpuPtrResult) { .type = Err, .error = convert_error_type(result),};}};
 
-VkCullModeFlags cull_to_vk(HdCull cull);
-VkCullModeFlags blend_factor_to_vk(HdBlendFactor blend);
-VkBlendOp blend_op_to_vk(HdBlendOp op);
+VkCullModeFlags cull_to_vk(GpuCull cull);
+VkCullModeFlags blend_factor_to_vk(GpuBlendFactor blend);
+VkBlendOp blend_op_to_vk(GpuBlendOp op);
 VkAttachmentLoadOp load_op_to_vk(LoadOp op);
 VkAttachmentStoreOp store_op_to_vk(StoreOp op);
-VkFormat format_to_vk(HdFormat format);
-VkImageViewType texshape_to_vk_view(HdTextureShape type);
-VkImageType texshape_to_vk(HdTextureShape type);
-VkPipelineStageFlags2 stage_to_vk(HdStage);
-VkAccessFlags2 access_to_vk(HdAccess);
+VkFormat format_to_vk(GpuFormat format);
+VkImageViewType texshape_to_vk_view(GpuTextureShape type);
+VkImageType texshape_to_vk(GpuTextureShape type);
+VkPipelineStageFlags2 stage_to_vk(GpuStage);
+VkAccessFlags2 access_to_vk(GpuAccess);
 
 // Get information about things in useful formats
 uint32_t popcount(uint32_t value);
-bool has_depth_aspect(HdFormat format);
-bool has_stencil_aspect(HdFormat format);
-VkImageAspectFlags image_aspects(HdFormat format);
-VkMemoryRequirements image_memory_requirements(HdLogicalDevice* device, const VkImageCreateInfo image_info);
-VkFormatFeatureFlags2 required_format_features(HdTextureUsage usage);
+bool has_depth_aspect(GpuFormat format);
+bool has_stencil_aspect(GpuFormat format);
+VkImageAspectFlags image_aspects(GpuFormat format);
+VkMemoryRequirements image_memory_requirements(GpuLogicalDevice* device, const VkImageCreateInfo image_info);
+VkFormatFeatureFlags2 required_format_features(GpuTextureUsage usage);
 
 bool find_memory_type(uint32_t bits, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred, VkDeviceSize minimum_heap_size,
-                      uint32_t* output, VkMemoryPropertyFlags avoided, HdLogicalDevice* device);
+                      uint32_t* output, VkMemoryPropertyFlags avoided, GpuLogicalDevice* device);

@@ -29,7 +29,6 @@
 
 OPTION_TYPE(Socket, Socket)
 
-
 /**
  * Syscall Helpers
  */
@@ -45,7 +44,6 @@ static int sys_io_uring_enter(unsigned int fd, unsigned int to_submit,
 }
 
 
-
 /**
  * Global Networking State
  */
@@ -58,7 +56,7 @@ typedef struct {
     NetProtocol     protocol;
 } SocketSlot;
 
-/* Per-task metadata kept until completion is popped */
+/** Per-task metadata kept until completion is popped */
 typedef struct {
     bool                    active;
     Task                    task_id;

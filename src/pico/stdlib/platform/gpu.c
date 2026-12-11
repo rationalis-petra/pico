@@ -1,7 +1,7 @@
 #ifdef USE_VULKAN
 
 #include "platform/signals.h"
-#include "platform/hedron/hedron.h"
+#include "platform/gpu/gpu.h"
 #include "platform/memory/std_allocator.h"
 
 #include "components/pretty/string_printer.h"
@@ -90,22 +90,22 @@ void build_view_error_string_fn(PiType* type, Assembler* ass, PiAllocator* pia, 
 //   Context: Instances, Devices, Windows
 // ----------------------------------------
 
-static HdPtrResult relic_create_hedron_instance() {
+static GpuPtrResult relic_create_gpu_instance() {
     Allocator* stdalloc = get_std_allocator();
-    return create_hedron_instance(stdalloc);
+    return create_gpu_instance(stdalloc);
 }
 
-static void build_create_hedron_instance_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+static void build_create_gpu_instance_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 0, mk_result_ctype(pia, mk_voidptr_ctype(pia), mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned})));
-    convert_c_fn(relic_create_hedron_instance, &fn_ctype, type, ass, a, point); 
+    convert_c_fn(relic_create_gpu_instance, &fn_ctype, type, ass, a, point); 
 }
 
-static void build_teardown_hedron_instance_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
+static void build_teardown_gpu_instance_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
     CType fn_ctype = mk_fn_ctype(pia, 1, "instance", mk_voidptr_ctype(pia), (CType){.sort = CSVoid});
-    convert_c_fn(teardown_hedron_instance, &fn_ctype, type, ass, a, point); 
+    convert_c_fn(teardown_gpu_instance, &fn_ctype, type, ass, a, point); 
 }
 
-static PtrSlice relic_get_physical_devices(HdInstance* instance) {
+static PtrSlice relic_get_physical_devices(GpuInstance* instance) {
     PiAllocator curr = get_std_current_allocator();
     Allocator alloc = convert_to_callocator(&curr);
     return get_physical_devices(instance,&alloc);
@@ -164,9 +164,9 @@ static void build_get_texture_heap_alignment_fn(PiType* type, Assembler* ass, Pi
 }
 
 static uint64_t current_device; 
-HdLogicalDevice* get_current_device() {
-    HdLogicalDevice*** data = get_dynamic_memory();
-    HdLogicalDevice** dyn = data[current_device]; 
+GpuLogicalDevice* get_current_device() {
+    GpuLogicalDevice*** data = get_dynamic_memory();
+    GpuLogicalDevice** dyn = data[current_device]; 
     return *dyn;
 }
 
@@ -219,36 +219,36 @@ void build_present_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator*
 //   Memory & Resources
 // ----------------------
 
-HdHeap relic_create_device_heap(size_t size, size_t align, MemoryType type) {
-    HdLogicalDevice* device = get_current_device();
+GpuHeap relic_create_device_heap(size_t size, size_t align, MemoryType type) {
+    GpuLogicalDevice* device = get_current_device();
     return create_device_heap(size, align, type, device);
 }
 
 void build_create_device_heap_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
-    CType hd_range_ctype = mk_struct_ctype(pia, 3,
+    CType gpu_range_ctype = mk_struct_ctype(pia, 3,
                                            "host", mk_voidptr_ctype(pia),
                                            "device", mk_voidptr_ctype(pia),
                                            "memsize", mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned}));
-    CType hd_heap_ctype = mk_struct_ctype(pia, 2,
-                                          "range", hd_range_ctype,
+    CType gpu_heap_ctype = mk_struct_ctype(pia, 2,
+                                          "range", gpu_range_ctype,
                                           "owner", mk_voidptr_ctype(pia));
     CType fn_ctype = mk_fn_ctype(pia, 3,
                                  "size", mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned}),
                                  "align", mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned}),
                                  "type", mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned}),
-                                 hd_heap_ctype);
+                                 gpu_heap_ctype);
     convert_c_fn(relic_create_device_heap, &fn_ctype, type, ass, a, point); 
 }
 
 void build_destroy_device_heap_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a, ErrorPoint* point) {
-    CType hd_range_ctype = mk_struct_ctype(pia, 3,
+    CType gpu_range_ctype = mk_struct_ctype(pia, 3,
                                            "host", mk_voidptr_ctype(pia),
                                            "device", mk_voidptr_ctype(pia),
                                            "memsize", mk_primint_ctype((CPrimInt){.prim = CLongLong, .is_signed = Unsigned}));
-    CType hd_heap_ctype = mk_struct_ctype(pia, 2,
-                                          "range", hd_range_ctype,
+    CType gpu_heap_ctype = mk_struct_ctype(pia, 2,
+                                          "range", gpu_range_ctype,
                                           "owner", mk_voidptr_ctype(pia));
-    CType fn_ctype = mk_fn_ctype(pia, 1, "mem", hd_heap_ctype, (CType){.sort = CSVoid});
+    CType fn_ctype = mk_fn_ctype(pia, 1, "mem", gpu_heap_ctype, (CType){.sort = CSVoid});
     convert_c_fn(destroy_device_heap, &fn_ctype, type, ass, a, point); 
 }
 
@@ -256,8 +256,8 @@ void build_destroy_device_heap_fn(PiType* type, Assembler* ass, PiAllocator* pia
 // ---------
 
 
-HdTextureHeap relic_create_texture_heap(size_t memsize) {
-    HdLogicalDevice* device = get_current_device();
+GpuTextureHeap relic_create_texture_heap(size_t memsize) {
+    GpuLogicalDevice* device = get_current_device();
     return create_texture_heap(memsize, device);
 }
 
@@ -299,8 +299,8 @@ void build_destroy_render_view_fn(PiType* type, Assembler* ass, PiAllocator* pia
     convert_c_fn(destroy_render_view, &fn_ctype, type, ass, a, point); 
 }
 
-SizeAlign relic_get_texture_size_align(HdTextureDescription desc) {
-    HdLogicalDevice* device = get_current_device();
+SizeAlign relic_get_texture_size_align(GpuTextureDescription desc) {
+    GpuLogicalDevice* device = get_current_device();
     return get_texture_size_align(desc, device);
 }
 
@@ -348,10 +348,10 @@ void build_destroy_texture_fn(PiType* type, Assembler* ass, PiAllocator* pia, Al
     convert_c_fn(destroy_texture, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_write_texture_descriptor(void *cpu_destination, HdTexture *texture,
-                                    HdTextureDescriptorType type,
-                                    HdTextureDescriptorDescription desc) {
-  HdLogicalDevice* device = get_current_device();
+void relic_write_texture_descriptor(void *cpu_destination, GpuTexture *texture,
+                                    GpuTextureDescriptorType type,
+                                    GpuTextureDescriptorDescription desc) {
+  GpuLogicalDevice* device = get_current_device();
   return write_texture_descriptor(cpu_destination, texture, type, desc, device);
 }
 
@@ -373,8 +373,8 @@ void build_write_texture_descriptor_fn(PiType* type, Assembler* ass, PiAllocator
     convert_c_fn(relic_write_texture_descriptor, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_write_sampler_descriptor(void* cpu_destination, HdSamplerDescription desc) {
-    HdLogicalDevice* device = get_current_device();
+void relic_write_sampler_descriptor(void* cpu_destination, GpuSamplerDescription desc) {
+    GpuLogicalDevice* device = get_current_device();
     return write_sampler_descriptor(cpu_destination, desc, device);
 }
 
@@ -399,8 +399,8 @@ void build_write_sampler_descriptor_fn(PiType* type, Assembler* ass, PiAllocator
 //   Pipelines 
 // -------------
 
-HdPipeline* relic_create_compute_pipeline(U32Slice compute_IR) {
-    HdLogicalDevice* device = get_current_device();
+GpuPipeline* relic_create_compute_pipeline(U32Slice compute_IR) {
+    GpuLogicalDevice* device = get_current_device();
     return create_compute_pipeline(compute_IR, device);
 }
 
@@ -416,8 +416,8 @@ typedef struct {
   U32Slice ir;
 } EitherVertexMeshIR;
 
-HdPipeline* relic_create_graphics_pipeline(EitherVertexMeshIR first_stage, U32Slice pixelIR, HdRasterDescription desc) {
-    HdLogicalDevice* device = get_current_device();
+GpuPipeline* relic_create_graphics_pipeline(EitherVertexMeshIR first_stage, U32Slice pixelIR, GpuRasterDescription desc) {
+    GpuLogicalDevice* device = get_current_device();
     return create_graphics_pipeline(first_stage.ir, pixelIR, desc, first_stage.tag, device);
 }
 
@@ -451,8 +451,8 @@ void build_create_graphics_pipeline_fn(PiType* type, Assembler* ass, PiAllocator
   convert_c_fn(relic_create_graphics_pipeline, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_destroy_pipeline(HdPipeline* pipeline) {
-  HdLogicalDevice* device = get_current_device();
+void relic_destroy_pipeline(GpuPipeline* pipeline) {
+  GpuLogicalDevice* device = get_current_device();
   destroy_pipeline(pipeline, device);
 }
 
@@ -464,12 +464,12 @@ void build_destroy_pipeline_fn(PiType* type, Assembler* ass, PiAllocator* pia, A
 //   Semaphores 
 // -------------
 
-HdSemaphore* create_semaphore(HdLogicalDevice* device, uint64_t init_value);
-void wait_semaphore(HdLogicalDevice* device, HdSemaphore* sema, uint64_t value);
-void destroy_semaphore(HdLogicalDevice* device, HdSemaphore* sema);
+GpuSemaphore* create_semaphore(GpuLogicalDevice* device, uint64_t init_value);
+void wait_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema, uint64_t value);
+void destroy_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema);
 
-HdSemaphore* relic_create_semaphore(uint64_t initial_val) {
-    HdLogicalDevice* device = get_current_device();
+GpuSemaphore* relic_create_semaphore(uint64_t initial_val) {
+    GpuLogicalDevice* device = get_current_device();
     return create_semaphore(device, initial_val);
 }
 
@@ -480,8 +480,8 @@ void build_create_semaphore_fn(PiType* type, Assembler* ass, PiAllocator* pia, A
     convert_c_fn(relic_create_semaphore, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_wait_semaphore(HdSemaphore* semaphore, uint64_t initial_val) {
-    HdLogicalDevice* device = get_current_device();
+void relic_wait_semaphore(GpuSemaphore* semaphore, uint64_t initial_val) {
+    GpuLogicalDevice* device = get_current_device();
     wait_semaphore(device, semaphore, initial_val);
 }
 
@@ -493,8 +493,8 @@ void build_wait_semaphore_fn(PiType* type, Assembler* ass, PiAllocator* pia, All
     convert_c_fn(relic_wait_semaphore, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_destroy_semaphore(HdSemaphore* semaphore) {
-    HdLogicalDevice* device = get_current_device();
+void relic_destroy_semaphore(GpuSemaphore* semaphore) {
+    GpuLogicalDevice* device = get_current_device();
     destroy_semaphore(device, semaphore);
 }
 
@@ -506,8 +506,8 @@ void build_destroy_semaphore_fn(PiType* type, Assembler* ass, PiAllocator* pia, 
 //   Queues 
 // -------------
 
-HdCommandBuffer* relic_start_recording_commands() {
-    HdLogicalDevice* device = get_current_device();
+GpuCommandBuffer* relic_start_recording_commands() {
+    GpuLogicalDevice* device = get_current_device();
     return start_recording_commands(device);
 }
 
@@ -517,8 +517,8 @@ void build_start_recording_commands_fn(PiType* type, Assembler* ass, PiAllocator
 }
 
 
-void relic_submit_commands(PtrSlice command_buffers, HdSemaphore* semaphore, uint64_t value) {
-    HdLogicalDevice* device = get_current_device();
+void relic_submit_commands(PtrSlice command_buffers, GpuSemaphore* semaphore, uint64_t value) {
+    GpuLogicalDevice* device = get_current_device();
     return submit_commands(device, command_buffers, semaphore, value);
 }
 
@@ -633,7 +633,7 @@ void build_copy_texture_to_memory_fn(PiType* type, Assembler* ass, PiAllocator* 
     convert_c_fn(copy_texture_to_memory, &fn_ctype, type, ass, a, point); 
 }
 
-void relic_dispatch(uint64_t type_data, HdCommandBuffer* commands, void* data, UVec3 group_count) {
+void relic_dispatch(uint64_t type_data, GpuCommandBuffer* commands, void* data, UVec3 group_count) {
     U8Slice device_pc = {.len = (type_data >> 28) & 0xFFFFFFF, .data = data};
     dispatch(commands, device_pc, group_count);
 }
@@ -649,7 +649,7 @@ void build_dispatch_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator
                                  (CType){.sort = CSVoid});
     convert_c_fn(relic_dispatch, &fn_ctype, type, ass, a, point); 
 }
-void relic_dispatch_indirect(uint64_t type_data, HdCommandBuffer* commands, void* data, DeviceRange arguments) {
+void relic_dispatch_indirect(uint64_t type_data, GpuCommandBuffer* commands, void* data, DeviceRange arguments) {
     U8Slice device_pc = {.len = (type_data >> 28) & 0xFFFFFFF, .data = data};
     dispatch_indirect(commands, device_pc, arguments);
 }
@@ -668,7 +668,7 @@ void build_dispatch_indirect_fn(PiType* type, Assembler* ass, PiAllocator* pia, 
 }
 
 void relic_draw(uint64_t type_data,
-                HdCommandBuffer *commands, void *data,
+                GpuCommandBuffer *commands, void *data,
                 uint32_t vertex_count, uint32_t instance_count,
                 uint32_t first_vertex, uint32_t first_instance) {
     U8Slice device_pc = {.len = (type_data >> 28) & 0xFFFFFFF, .data = data};
@@ -689,7 +689,7 @@ void build_draw_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allocator* a,
 }
 
 void relic_draw_indexed(uint64_t type_data, 
-                        HdCommandBuffer *cb, void *data, DeviceRange indices,
+                        GpuCommandBuffer *cb, void *data, DeviceRange indices,
                         IndexType type, uint32_t index_count, uint32_t instance_count,
                         uint32_t first_index, int32_t vertex_offset,
                         uint32_t first_instance) {
@@ -721,7 +721,7 @@ void build_draw_indexed_fn(PiType* type, Assembler* ass, PiAllocator* pia, Alloc
 
 
 
-void relic_draw_indirect(uint64_t type_data, HdCommandBuffer* cb, void* data, DeviceRange arguments, uint32_t draw_count, uint32_t stride) {
+void relic_draw_indirect(uint64_t type_data, GpuCommandBuffer* cb, void* data, DeviceRange arguments, uint32_t draw_count, uint32_t stride) {
     U8Slice device_pc = {.len = (type_data >> 28) & 0xFFFFFFF, .data = data};
     draw_indirect(cb, device_pc, arguments, draw_count, stride);
 }
@@ -742,7 +742,7 @@ void build_draw_indirect_fn(PiType* type, Assembler* ass, PiAllocator* pia, Allo
 }
 
 
-void relic_indexed_indirect(uint64_t type_data, HdCommandBuffer *cb, void *data, DeviceRange indices,
+void relic_indexed_indirect(uint64_t type_data, GpuCommandBuffer *cb, void *data, DeviceRange indices,
                            IndexType type, DeviceRange arguments,
                            uint32_t draw_count, uint32_t stride) {
     U8Slice device_pc = {.len = (type_data >> 28) & 0xFFFFFFF, .data = data};
@@ -803,7 +803,7 @@ void build_end_render_pass_fn(PiType* type, Assembler* ass, PiAllocator* pia, Al
     convert_c_fn(end_render_pass, &fn_ctype, type, ass, a, point); 
 }
 
-void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region) {
+void add_gpu_module(Assembler *ass, Module *platform, RegionAllocator* region) {
     Allocator ra = ra_to_gpa(region);
     PiAllocator pico_region = convert_to_pallocator(&ra);
     PiAllocator* pia = &pico_region;
@@ -818,7 +818,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
         .clauses = mk_export_clause_array(0, &ra),
     };
     ModuleHeader header = (ModuleHeader) {
-        .name = string_to_name(mv_string("hedron")),
+        .name = string_to_name(mv_string("gpu")),
         .imports = imports,
         .re_exports = re_exports,
         .exports = exports,
@@ -896,7 +896,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
     /** 
      * Init + teardown
      * ----------------
-     * Initialization and teardown of a hedron instance.
+     * Initialization and teardown of a gpu instance.
      * 
      * TODO: the init function should return a (Result Instance Err). API calls
      *   are then expected to set an instance dyntamic variable. We can postpone
@@ -913,7 +913,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
     instance_ty = e->value;
 
     typep = mk_proc_type(pia, 0, mk_type_app(pia, get_result_type(), instance_ty, error_code_ty));
-    build_create_hedron_instance_fn(typep, ass, pia, &ra, &point);
+    build_create_gpu_instance_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("create-instance"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
@@ -921,7 +921,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
     clear_assembler(ass);
 
     typep = mk_proc_type(pia, 1, instance_ty, mk_prim_type(pia, Unit));
-    build_teardown_hedron_instance_fn(typep, ass, pia, &ra, &point);
+    build_teardown_gpu_instance_fn(typep, ass, pia, &ra, &point);
     name = string_to_name(mv_string("destroy-instance"));
     fn_segments.code = get_instructions(ass);
     prepped = prep_target(module, fn_segments, ass, NULL);
@@ -982,9 +982,9 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
     e = get_def_internal(name, module);
     device_info_ty = e->value;
 
-    HdLogicalDevice* initial_val = NULL;
+    GpuLogicalDevice* initial_val = NULL;
     typep = mk_dynamic_type(pia, logical_device_ty);
-    current_device = mk_dynamic_var(sizeof(HdLogicalDevice*), &initial_val);
+    current_device = mk_dynamic_var(sizeof(GpuLogicalDevice*), &initial_val);
     name = string_to_name(mv_string("current-device"));
     add_def(module, name, *typep, &current_device, null_segments, NULL);
 
@@ -1111,7 +1111,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
      *    - Mapped memory that visible for both, but and optimized for
      *      bidirectional communication. Slower 1-way than mapped memory. 
      * 
-     *  Hedron divides these into two types of allocations:
+     *  GPU divides these into two types of allocations:
      *  - GPU only allocation (returns a DeviceAddress)
      *  - Shared allocation (returns an Address, can get associated Device Address)
      */
@@ -1690,7 +1690,7 @@ void add_hedron_module(Assembler *ass, Module *platform, RegionAllocator* region
     add_def(module, name, *typep, &prepped.code.data, prepped, NULL);
     clear_assembler(ass);
 
-    void wait_semaphore(HdLogicalDevice* device, HdSemaphore* sema, uint64_t value);
+    void wait_semaphore(GpuLogicalDevice* device, GpuSemaphore* sema, uint64_t value);
 
     typep = mk_proc_type(pia, 2, semaphore_ty, mk_prim_type(pia, UInt_64), mk_prim_type(pia, Unit));
     build_wait_semaphore_fn(typep, ass, pia, &ra, &point);

@@ -305,7 +305,7 @@ WinMessageSlice pl_poll_events(PlWindow* window, Allocator* a) {
 
 FrameBufferOption acquire_framebuffer(PlWindow* window) {
     if (!window || window->width == 0 || window->height == 0 ||
-        window->render.claimed_by_hedron || window->render.claimed_by_cpu) {
+        window->render.claimed_by_gpu || window->render.claimed_by_cpu) {
         return (FrameBufferOption){.type = None};
     }
 

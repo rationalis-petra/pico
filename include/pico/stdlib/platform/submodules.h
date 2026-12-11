@@ -33,7 +33,7 @@ PiAllocator set_std_region_allocator(PiAllocator al);
 // Computation
 // commented out modules are yet to be implemented
 //void add_machine_info_module(Assembler* ass, Module* platform, Allocator* a);
-void add_hedron_module(Assembler* ass, Module* platform, RegionAllocator* region);
+void add_gpu_module(Assembler* ass, Module* platform, RegionAllocator* region);
 void add_platform_memory_module(Assembler* ass, Module* platform, Allocator* default_allocator, RegionAllocator* region);
 void add_thread_module(Assembler* ass, Module* platform, RegionAllocator* region);
 

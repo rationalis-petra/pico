@@ -1,5 +1,5 @@
-#ifndef __PLATFORM_NETWORK_NETWORK_H
-#define __PLATFORM_NETWORK_NETWORK_H
+#ifndef __PLATFORM_NETWORK_H
+#define __PLATFORM_NETWORK_H
 
 #include "data/slice.h"
 #include "data/result.h"

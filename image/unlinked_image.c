@@ -3,8 +3,6 @@
 
 #include "platform/memory/std_allocator.h"
 #include "platform/terminal.h"
-#include "platform/window/window.h"
-#include "platform/hedron/hedron.h"
 
 #include "components/assembler/assembler.h"
 #include "pico/stdlib/platform/submodules.h"
@@ -27,12 +25,6 @@ int main(int argc, char** argv) {
     init_asm();
     init_dynamic_vars(stdalloc);
 
-#ifdef WINDOW_SYSTEM
-    if (pl_init_window_system(stdalloc)) {
-        st_write_string(mv_string("Warning: failed to init window system!\n"), cout);
-    }
-#endif
-
     thread_init_dynamic_vars();
 
     /** TODO: current package/module?? */
@@ -50,10 +42,6 @@ int main(int argc, char** argv) {
     // Cleanup
     thread_clear_dynamic_vars();
     clear_dynamic_vars();
-
-#ifdef WINDOW_SYSYTEM
-    pl_teardown_window_system();
-#endif
 
     return 0;
 }
