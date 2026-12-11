@@ -653,7 +653,10 @@ static uint32_t clamp_u32(uint32_t v, uint32_t lo, uint32_t hi) {
     return v;
 }
 
-AudioConfigSpaceResult get_audio_space(AudioDevice device, AudioConstraints constraints) {
+AudioConfigSpaceResult refine_audio_space(AudioDevice device, AudioConfigSpace constraints) {
+    // TODO: this implementation (for now) does not actually base the
+    // refinements off of the actual device, just a hard-coded constant
+    // constraint. Implement this properly.
     (void)device;
     AudioConfigSpace space = {
         .formats = (AudioFormatMask)(FormatMaskF32 | FormatMaskI16 | FormatMaskI32),
@@ -670,30 +673,30 @@ AudioConfigSpaceResult get_audio_space(AudioDevice device, AudioConstraints cons
         }
     }
 
-    if (constraints.sample_range.type == Some) {
-        uint32_t lo = clamp_u32(constraints.sample_range.val.min, space.sample_range.min, space.sample_range.max);
-        uint32_t hi = clamp_u32(constraints.sample_range.val.max, space.sample_range.min, space.sample_range.max);
+    {
+        uint32_t lo = clamp_u32(constraints.sample_range.min, space.sample_range.min, space.sample_range.max);
+        uint32_t hi = clamp_u32(constraints.sample_range.max, space.sample_range.min, space.sample_range.max);
         if (lo > hi) return audio_config_space_err(AudioErrorInvalidConfig);
         space.sample_range = (AudioRange){ .min = lo, .max = hi };
     }
 
-    if (constraints.channels.type == Some) {
-        uint32_t lo = clamp_u32(constraints.channels.val.min, space.channels.min, space.channels.max);
-        uint32_t hi = clamp_u32(constraints.channels.val.max, space.channels.min, space.channels.max);
+    {
+        uint32_t lo = clamp_u32(constraints.channels.min, space.channels.min, space.channels.max);
+        uint32_t hi = clamp_u32(constraints.channels.max, space.channels.min, space.channels.max);
         if (lo > hi) return audio_config_space_err(AudioErrorInvalidConfig);
         space.channels = (AudioRange){ .min = lo, .max = hi };
     }
 
-    if (constraints.period_frames.type == Some) {
-        uint32_t lo = clamp_u32(constraints.period_frames.val.min, space.period_frames.min, space.period_frames.max);
-        uint32_t hi = clamp_u32(constraints.period_frames.val.max, space.period_frames.min, space.period_frames.max);
+    {
+        uint32_t lo = clamp_u32(constraints.period_frames.min, space.period_frames.min, space.period_frames.max);
+        uint32_t hi = clamp_u32(constraints.period_frames.max, space.period_frames.min, space.period_frames.max);
         if (lo > hi) return audio_config_space_err(AudioErrorInvalidConfig);
         space.period_frames = (AudioRange){ .min = lo, .max = hi };
     }
 
-    if (constraints.buffer_frames.type == Some) {
-        uint32_t lo = clamp_u32(constraints.buffer_frames.val.min, space.buffer_frames.min, space.buffer_frames.max);
-        uint32_t hi = clamp_u32(constraints.buffer_frames.val.max, space.buffer_frames.min, space.buffer_frames.max);
+    {
+        uint32_t lo = clamp_u32(constraints.buffer_frames.min, space.buffer_frames.min, space.buffer_frames.max);
+        uint32_t hi = clamp_u32(constraints.buffer_frames.max, space.buffer_frames.min, space.buffer_frames.max);
         if (lo > hi) return audio_config_space_err(AudioErrorInvalidConfig);
         space.buffer_frames = (AudioRange){ .min = lo, .max = hi };
     }

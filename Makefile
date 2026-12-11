@@ -30,8 +30,7 @@ CONFIG = default.config
 include ${CONFIG}
 
 ifeq ($(WINDOW_SYSTEM), DEFAULT)
-
-  # select default window system if linux
+  # Select default window system if linux
   ifneq ($(OS), Windows_NT)
     ifeq ($(XDG_SESSION_TYPE), x11)
       WINDOW_SYSTEM := X11

@@ -95,7 +95,7 @@ void delete_module(Module* module);
 /**
  * Add a value definition in to the module's namespace. Must be prepped (see above)
  */
-Result add_def(Module* module, Name name, PiType type, void* data, Segments segments, LinkData* links); 
+Result add_def(Module* module, Name name, PiType type, const void* data, Segments segments, LinkData* links); 
 
 /**
  * Add a module definition in to the module's namespace. 

@@ -14,7 +14,7 @@
  * =============
  */
 
-typedef enum : uint8_t {
+typedef enum : uint32_t {
     AudioErrorUnavailable,
     AudioErrorNoDevice,
     AudioErrorInvalidConfig,
@@ -93,31 +93,14 @@ typedef struct {
     uint32_t  max;
 } AudioRange;
 
-typedef struct {
-    uint32_t  min;
-    uint32_t  max;
-} AudioConstraint;
-OPTION_TYPE(AudioConstraint, AudioConstraint);
+OPTION_TYPE(AudioRange, AudioRange);
 
-typedef enum {
+typedef enum : uint8_t {
     FormatMaskF32 = 1 << 0,
     FormatMaskI16 = 1 << 1,
     FormatMaskI32 = 1 << 2,
 } AudioFormatMask;
 
-typedef struct {
-    AudioFormatMask formats;
-    AudioConstraintOption sample_range;
-    AudioConstraintOption channels;
-    AudioConstraintOption period_frames;
-    AudioConstraintOption buffer_frames;
-} AudioConstraints;
-
-static const AudioConstraints empty_constraint = {
-    /* The default 0-initialization gives us exactly the values we want: no
-     * constraints on formats, and all other values default to None
-     */
-};
 
 typedef struct {
     AudioFormatMask formats;
@@ -126,6 +109,14 @@ typedef struct {
     AudioRange period_frames;
     AudioRange buffer_frames;
 } AudioConfigSpace;
+
+static const AudioConfigSpace unconstrained_space = {
+    .formats = FormatMaskF32| FormatMaskI16 | FormatMaskI32, 
+    .sample_range =  {0, UINT32_MAX},
+    .channels =      {0, UINT32_MAX},
+    .period_frames = {0, UINT32_MAX},
+    .buffer_frames = {0, UINT32_MAX},
+};
 
 typedef struct {
     AudioFormat format;
@@ -146,12 +137,12 @@ OPTION_TYPE(AudioConfig, AudioConfig)
 AudioDevicesResult get_audio_devices(Allocator* a);
 
 /**
- * Narrow an audio space given
- * a) The device
- * b) A set of constarints
+ * When given an audio device, and an audio config space, this function will
+ * attempt to refine the provided space so that it represents a hypercube that
+ * is a bounding-box over the valid configuration space in the device, 
  */
 AUDIO_RESULT_TYPE(AudioConfigSpace, AudioConfigSpace);
-AudioConfigSpaceResult get_audio_space(AudioDevice device, AudioConstraints constraints);
+AudioConfigSpaceResult refine_audio_space(AudioDevice device, AudioConfigSpace constraint);
 
 /** Stream Lifecycle:
  * open, close, start, stop & linking
@@ -264,6 +255,23 @@ typedef struct {
 } AudioEvents;
 AUDIO_RESULT_TYPE(AudioEvents, AudioEvents);
 
+/**
+ * Return a both the cumulative overrun events, and a bitmask of events which
+ * have occurred since the last time this function was called. 
+ */
+AudioEventsResult poll_audio_stream_events(AudioStream stream);
+
+typedef struct {
+    uint64_t bus_ns;
+    uint64_t sample_counter;
+    int64_t  delay_frames;
+    uint32_t sample_rate;
+    bool     bus_exact;
+} AudioTiming;
+AUDIO_RESULT_TYPE(AudioTiming, AudioTiming);
+
+AudioTimingResult audio_stream_timing(AudioStream stream);
+
 typedef struct {
     uint32_t    frame_count;
     uint32_t    channels;
@@ -292,23 +300,6 @@ typedef struct {
 } AudioReadSpan;
 OPTION_TYPE(AudioReadSpan, AudioReadSpan);
 
-typedef struct {
-    uint64_t bus_ns;
-    uint64_t sample_counter;
-    int64_t  delay_frames;
-    uint32_t sample_rate;
-    bool     bus_exact;
-} AudioTiming;
-AUDIO_RESULT_TYPE(AudioTiming, AudioTiming);
-
-AudioTimingResult audio_stream_timing(AudioStream stream);
-
-/**
- * Return a both the cumulative overrun events, and a bitmask of events which
- * have occurred since the last time this function was called. 
- */
-AudioEventsResult poll_audio_stream_events(AudioStream stream);
-
 /**
  * Wait until either min_frames are accumulated, or timeout is reaced. Return
  * the number of accumulated frames, allowing for checking if less than
@@ -319,7 +310,6 @@ AudioEventsResult poll_audio_stream_events(AudioStream stream);
  */
 AUDIO_RESULT_TYPE(uint32_t, AudioFrames);
 AudioFramesResult audio_stream_wait(AudioStream stream, uint32_t min_frames, U64Option timeout_ns);
-
 
 AudioFramesResult    audio_write_avail(AudioOStream *stream);
 AudioWriteSpanOption audio_begin_write(AudioOStream *stream, uint32_t max_frames);

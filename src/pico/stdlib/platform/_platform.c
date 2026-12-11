@@ -44,7 +44,7 @@ void add_window_module(Assembler* ass, Module* platform, RegionAllocator* region
     // module.
     add_terminal_module(ass, module, subregion);
     reset_subregion(subregion);
-#ifdef AUDIO_SYSTEM
+#ifdef USE_AUDIO
     add_audio_module(ass, module, subregion);
     reset_subregion(subregion);
 #endif

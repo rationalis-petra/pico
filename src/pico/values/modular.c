@@ -515,7 +515,7 @@ Segments prep_target(Module* module, Segments in_segments, Assembler* target, Li
     return out;
 }
 
-Result add_def(Module* module, Name name, PiType type, void* data, Segments segments, LinkData* links) {
+Result add_def(Module* module, Name name, PiType type, const void* data, Segments segments, LinkData* links) {
     ModuleEntryInternal* old_entry = entry_lookup(name, module->entries);
     
     ModuleEntryInternal entry = (ModuleEntryInternal) {};
