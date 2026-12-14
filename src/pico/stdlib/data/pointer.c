@@ -55,6 +55,8 @@ void add_pointer_module(Target target, Module *data, RegionAllocator* region) {
     const char* null_fn = "(def null all [A] (name (Ptr A) (address.num-to-address 0)))";
     compile_toplevel(null_fn, module, target, &point, &pi_point, region);
 
+    // Zoom: (zoom <field> <pointer>) => (name (field-type <field> (type-of pointer)) (address.inc (unname pointer) (offset-of <field> pointer)))
+
     const char *new_fn = 
         "(def new all [A] proc [(v A)] seq\n"
         "  [let! p (name (Ptr A) (memory.alloc (size-of A)))]\n"

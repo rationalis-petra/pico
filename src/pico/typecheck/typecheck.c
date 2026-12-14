@@ -1582,6 +1582,7 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         for (size_t i = 0; i < untyped.sequence.elements.len; i++) {
             SeqElt* elt = untyped.sequence.elements.data[i];
             if (elt->is_binding) {
+                mark_recur(elt->expr, elt->symbol, ctx);
                 type_infer_i(elt->expr, env, ctx);
                 type_var (elt->symbol, get_type(elt->expr, ctx.tape), env);
                 num_binds++;
@@ -2167,6 +2168,46 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         set_type(ref, type, ctx.tape);
         break;
     }
+
+    case STypeField: {
+        //PiType* src_type = unwrap_type(get_type(ref, ctx.tape), type_env_module(env), ctx.pia, ctx.a);
+        PiType* type = eval_type(untyped.type_field.type, env, ctx);
+        PiType* struct_type = unwrap_type(type, type_env_module(env), ctx.pia, a);
+        if (type->sort != TStruct) {
+            err.message = mv_cstr_doc("Cannot get type field from non-struct type.", a);
+            throw_pi_error(point, err);
+        }
+        PiType* out_type = NULL;
+        for (size_t i = 0; i < struct_type->structure.fields.len; i++) {
+            if (symbol_eq(struct_type->structure.fields.data[i].key, untyped.type_field.field))
+                out_type = struct_type->structure.fields.data[i].val;
+        }
+
+        if (!out_type) {
+            err.message = mv_cstr_doc("Cannot get find this field in the provided struct type.", a);
+            throw_pi_error(point, err);
+        }
+
+        PiType* type_type = call_alloc(sizeof(PiType), ctx.pia);
+        *type_type = (PiType) {.sort = TType};
+        set_type(ref, type_type, ctx.tape);
+
+        set_syntax(ref,
+                   (Syntax){
+                       .type = SCheckedType,
+                       .type_val = out_type,
+                   },
+                   ctx.tape);
+        break;
+    }
+    case SQuote: {
+        set_type(ref, get_syntax_type(), ctx.tape);;
+        break;
+    }
+    case SCapture: {
+        set_type(ref, get_syntax_type(), ctx.tape);;
+        break;
+    }
     case SDescribe: {
         if (untyped.to_describe.is_path) {
             TypeEntry entry = type_env_lookup(untyped.to_describe.path.data[0], env);
@@ -2198,14 +2239,6 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
             }
         }
         set_type(ref, mk_string_type(ctx.pia), ctx.tape);;
-        break;
-    }
-    case SQuote: {
-        set_type(ref, get_syntax_type(), ctx.tape);;
-        break;
-    }
-    case SCapture: {
-        set_type(ref, get_syntax_type(), ctx.tape);;
         break;
     }
     case SDevAnnotation: {
@@ -2872,9 +2905,13 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         post_unify(syn.type_of, env, ctx);
         break;
     }
-    case SDescribe: 
+    case STypeField: {
+        post_unify(syn.type_field.type, env, ctx);
+        break;
+    }
     case SQuote: 
     case SCapture: 
+    case SDescribe: 
         break;
     case SDevAnnotation:
         post_unify(syn.dev.inner, env, ctx);
@@ -3276,9 +3313,13 @@ void squash_types(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         squash_types(typed.type_of, env, ctx);
         break;
     }
-    case SDescribe:
+    case STypeField: {
+        squash_types(typed.type_field.type, env, ctx);
+        break;
+    }
     case SQuote:
     case SCapture: 
+    case SDescribe:
         break;
     case SDevAnnotation: 
         squash_types(typed.dev.inner, env, ctx);

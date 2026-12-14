@@ -3,8 +3,8 @@
 
 #include <time.h>
 
+#include "data/measures.h"
 #include "platform/memory/allocator.h"
-#include "platform/time.h"
 #include "platform/terminal.h"
 
 #include "components/logging/structured_logging.h"
@@ -53,8 +53,8 @@ typedef struct {
     FormattedOStream* stream;
     Verbosity verbosity;
 
-    PerfTime start_time;
-    PerfTime setup_time;
+    CpuTime start_time;
+    CpuTime setup_time;
 
     bool in_test;
     String current_test;

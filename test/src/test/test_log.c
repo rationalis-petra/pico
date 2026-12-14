@@ -3,6 +3,7 @@
 
 #include "platform/signals.h"
 #include "platform/memory/std_allocator.h"
+#include "platform/time.h"
 #include "data/stringify.h"
 
 #include "test/test_log.h"
@@ -218,7 +219,7 @@ FormattedOStream *get_fstream(TestLog *log) {
 
 int summarize_tests(TestLog *log, Allocator* a) {
     int err_code = 0;
-    PerfTime end_time = query_performance_timer();
+    CpuTime end_time = query_performance_timer();
     double cpu_time_used = time_to_double(time_diff(log->start_time, end_time), Seconds);
     double setup_time_used = time_to_double(time_diff(log->start_time, log->setup_time), Seconds);
     double test_time_used = time_to_double(time_diff(log->setup_time, end_time), Seconds);

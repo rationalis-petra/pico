@@ -36,6 +36,11 @@ void run_pico_eval_proc_tests(TestLog *log, Module* module, Environment* env, Ta
         TEST_EQ("((proc [x y] (i64.+ x y)) 2 5)");
     }
 
+    if (test_start(log, mv_string("proc-let!-recursive"))) {
+        int64_t expected = 15;
+        TEST_EQ("((proc [x y] seq [let! iter proc [a b] if (i64.= a 0) b (i64.+ 1 (iter (i64.- a 1) b))] (iter x y)) 6 9)");
+    }
+
     if (test_start(log, mv_string("proc-higher-order"))) {
         int64_t expected = -128;
         TEST_EQ("((proc [(f (Proc [I64 I64] I64)) x y] f x y) i64.+ -256 128)");

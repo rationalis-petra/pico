@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "platform/thread.h"
+#include "platform/concurrency/synchronization.h"
 #include "data/array.h"
 #include "components/pretty/standard_types.h"
 
@@ -141,7 +141,7 @@ typedef struct {
 
 void init_dynamic_vars(Allocator* a) {
     dynamic_var_allocator = a;
-    mutex_init(&dynamic_var_lock); 
+    dynamic_var_lock = create_mutex();
     all_dynamic_vars = mk_ptr_array(256, a);
     dynamic_var_metadata = mk_ptr_array(256, a);
 }
@@ -172,7 +172,7 @@ void clear_dynamic_vars() {
 
 void thread_init_dynamic_vars() {
     // Init just for this thread
-    mutex_lock(&dynamic_var_lock);
+    mutex_lock(dynamic_var_lock);
     thread_dynamic_vars = mk_ptr_array(dynamic_var_metadata.size, dynamic_var_allocator);
     for (size_t i = 0; i < dynamic_var_metadata.len; i++) {
         DVarMetadata* meta = dynamic_var_metadata.data[i];
@@ -180,11 +180,11 @@ void thread_init_dynamic_vars() {
         memcpy(thread_dynamic_vars.data[i], meta->default_value, meta->size);
     }
     push_ptr(&thread_dynamic_vars, &all_dynamic_vars);
-    mutex_unlock(&dynamic_var_lock);
+    mutex_unlock(dynamic_var_lock);
 }
 
 void thread_clear_dynamic_vars () {
-    mutex_lock(&dynamic_var_lock);
+    mutex_lock(dynamic_var_lock);
     for (size_t i = 0; i < thread_dynamic_vars.len; i++) {
         mem_free(thread_dynamic_vars.data[i], dynamic_var_allocator);
     }
@@ -194,11 +194,11 @@ void thread_clear_dynamic_vars () {
     thread_dynamic_vars.len = 0;
     thread_dynamic_vars.size = 0;
 
-    mutex_unlock(&dynamic_var_lock);
+    mutex_unlock(dynamic_var_lock);
 }
 
 uint64_t mk_dynamic_var(size_t size, void* default_val) {
-    mutex_lock(&dynamic_var_lock);
+    mutex_lock(dynamic_var_lock);
     // If there is space in the array, push back
     uint64_t dvar = dynamic_var_metadata.len;
     bool used_free = false;
@@ -246,7 +246,7 @@ uint64_t mk_dynamic_var(size_t size, void* default_val) {
         }
     }
 
-    mutex_unlock(&dynamic_var_lock);
+    mutex_unlock(dynamic_var_lock);
     return dvar;
 }
 
@@ -478,14 +478,17 @@ Document* pretty_former(TermFormer op, Allocator* a) {
     case FTypeOf:
         out = mk_str_doc(mv_string("::type-of"), a);
         break;
-    case FDescribe:
-        out = mk_str_doc(mv_string("::describe"), a);
+    case FTypeField:
+        out = mk_str_doc(mv_string("::type-field"), a);
         break;
     case FQuote:
         out = mk_str_doc(mv_string("::quote"), a);
         break;
     case FCapture:
         out = mk_str_doc(mv_string("::capture"), a);
+        break;
+    case FDescribe:
+        out = mk_str_doc(mv_string("::describe"), a);
         break;
     case FDevAnnotation:
         out = mk_str_doc(mv_string("::development-annotatoin"), a);

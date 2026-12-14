@@ -3953,6 +3953,54 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         data_stack_grow(env, pi_size_of(*type));
         break;
     }
+    case STypeField: {
+        panic(mv_string("Internal Error: type-field should not make it to generate."));
+        break;
+    }
+    case SQuote: {
+        // Setup: push the memory address (in data) of the Syntax value into stack.
+        AsmResult out = build_binary_op(Mov, reg(RAX, sz_64), imm64(0), ass, a, point);
+        backlink_data(target, out.backlink, links);
+
+        // Now copy the entire concrete syntax tree into the data-segment,
+        // setting allocators to null
+        add_rawtree(syn.quoted, target, links);
+
+        build_binary_op(Sub, reg(RSP, sz_64), imm8(sizeof(RawTree)), ass, a, point);
+        for (size_t i = 0; i < sizeof(RawTree); i += sizeof(uint64_t)) {
+            build_binary_op(Mov, reg(RCX, sz_64), rref8(RAX, i, sz_64), ass, a, point);
+            build_binary_op(Mov, rref8(RSP, i, sz_64), reg(RCX, sz_64), ass, a, point);
+        }
+        data_stack_grow(env, pi_stack_size_of(*type));
+        break;
+    }
+    case SCapture: {
+        // Setup: push the memory address (in data) of the Syntax value into stack.
+        AsmResult out = build_binary_op(Mov, reg(RAX, sz_64), imm64(0), ass, a, point);
+        backlink_data(target, out.backlink, links);
+
+        RawTree raw = (RawTree) {
+          .type = RawAtom,
+          .atom = (Atom) {
+              .type = ACapture,
+              .capture = (Capture) {
+                  .type = syn.capture.type,
+                  .value = syn.capture.value,
+              }
+          },
+        };
+        // Now copy the entire concrete syntax tree into the data-segment,
+        // setting allocators to null
+        add_rawtree(raw, target, links);
+
+        build_binary_op(Sub, reg(RSP, sz_64), imm8(sizeof(RawTree)), ass, a, point);
+        for (size_t i = 0; i < sizeof(RawTree); i += sizeof(uint64_t)) {
+            build_binary_op(Mov, reg(RCX, sz_64), rref8(RAX, i, sz_64), ass, a, point);
+            build_binary_op(Mov, rref8(RSP, i, sz_64), reg(RCX, sz_64), ass, a, point);
+        }
+        data_stack_grow(env, pi_stack_size_of(*type));
+        break;
+    }
     case SDescribe: {
         Environment* base = get_addr_base(env);
         EnvEntry entry = {};
@@ -4078,50 +4126,6 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         build_unary_op(Push, imm32(immediate.memsize), ass, a, point);
         build_unary_op(Push, reg(RAX, sz_64), ass, a, point);
 
-        data_stack_grow(env, pi_stack_size_of(*type));
-        break;
-    }
-    case SQuote: {
-        // Setup: push the memory address (in data) of the Syntax value into stack.
-        AsmResult out = build_binary_op(Mov, reg(RAX, sz_64), imm64(0), ass, a, point);
-        backlink_data(target, out.backlink, links);
-
-        // Now copy the entire concrete syntax tree into the data-segment,
-        // setting allocators to null
-        add_rawtree(syn.quoted, target, links);
-
-        build_binary_op(Sub, reg(RSP, sz_64), imm8(sizeof(RawTree)), ass, a, point);
-        for (size_t i = 0; i < sizeof(RawTree); i += sizeof(uint64_t)) {
-            build_binary_op(Mov, reg(RCX, sz_64), rref8(RAX, i, sz_64), ass, a, point);
-            build_binary_op(Mov, rref8(RSP, i, sz_64), reg(RCX, sz_64), ass, a, point);
-        }
-        data_stack_grow(env, pi_stack_size_of(*type));
-        break;
-    }
-    case SCapture: {
-        // Setup: push the memory address (in data) of the Syntax value into stack.
-        AsmResult out = build_binary_op(Mov, reg(RAX, sz_64), imm64(0), ass, a, point);
-        backlink_data(target, out.backlink, links);
-
-        RawTree raw = (RawTree) {
-          .type = RawAtom,
-          .atom = (Atom) {
-              .type = ACapture,
-              .capture = (Capture) {
-                  .type = syn.capture.type,
-                  .value = syn.capture.value,
-              }
-          },
-        };
-        // Now copy the entire concrete syntax tree into the data-segment,
-        // setting allocators to null
-        add_rawtree(raw, target, links);
-
-        build_binary_op(Sub, reg(RSP, sz_64), imm8(sizeof(RawTree)), ass, a, point);
-        for (size_t i = 0; i < sizeof(RawTree); i += sizeof(uint64_t)) {
-            build_binary_op(Mov, reg(RCX, sz_64), rref8(RAX, i, sz_64), ass, a, point);
-            build_binary_op(Mov, rref8(RSP, i, sz_64), reg(RCX, sz_64), ass, a, point);
-        }
         data_stack_grow(env, pi_stack_size_of(*type));
         break;
     }

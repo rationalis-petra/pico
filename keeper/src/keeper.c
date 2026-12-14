@@ -3,7 +3,7 @@
 
 #include "platform/memory/std_allocator.h"
 #include "platform/terminal.h"
-#include "platform/thread.h"
+#include "platform/concurrency/thread.h"
 #include "platform/signals.h"
 
 #include <stdio.h>
@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
       break;
     } 
     evt = poll_in_terminal_event();
-    sleep_for((Microseconds){.us = 100.0});
+    thread_sleep_for((CpuTime){.time_ns = 100000});
   }
 
   send_output_terminal_event((OutTermEvent){.type = OTClear, .clear = ClearScreen});

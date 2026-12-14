@@ -148,7 +148,7 @@ MAIN_IMAGE_OBJ := $(IMAGE_SRC:%=$(IMAGE_DIR)/%.o)
 
 GENERIC_SRC_DIRS := ./src/data ./src/components ./src/platform/filesystem ./src/platform/memory ./src/platform/terminal
 GENERIC_SRCS := $(shell find $(GENERIC_SRC_DIRS) -name '*.c' | grep -v $(MAIN_SRC)) 
-GENERIC_SRCS := $(GENERIC_SRCS) ./src/platform/signals.c ./src/platform/thread.c ./src/platform/error.c ./src/platform/jump.c ./src/platform/environment.c
+GENERIC_SRCS := $(GENERIC_SRCS) ./src/platform/signals.c ./src/platform/concurrency/thread.c ./src/platform/error.c ./src/platform/jump.c ./src/platform/environment.c
 GENERIC_OBJS := $(GENERIC_SRCS:%=$(RELEASE_DIR)/%.o)
 
 # String substitution (suffix version without %).

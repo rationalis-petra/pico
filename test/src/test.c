@@ -24,6 +24,7 @@
 
 
 #include "platform/memory/std_allocator.h"
+#include "platform/concurrency/synchronization.h"
 
 #include "data/string.h"
 #include "data/stream.h"
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
     // Init terminal first, as other initializers may panic (and therefore write
     // to stdout)
     init_terminal(stdalloc);
+    init_sync(stdalloc);
 
     StringArray args = mk_string_array(argc - 1, stdalloc);
     for (int i = 1; i < argc; i++) {
@@ -75,7 +77,7 @@ int main(int argc, char** argv) {
 
     delete_test_log(log, stdalloc);
     delete_formatted_ostream(cos, stdalloc);
-
+    deinit_sync();
     return out;
 }
 

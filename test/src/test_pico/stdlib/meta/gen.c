@@ -7,6 +7,8 @@ void run_pico_stdlib_meta_gen_tests(TestLog *log, Module* module, Environment* e
         .log = log,
         .target = target,
     };
+    Allocator a = ra_to_gpa(region);
+    PiAllocator pia = convert_to_pallocator(&a);
 
     // -----------------------------------------------------
     // 
@@ -21,5 +23,18 @@ void run_pico_stdlib_meta_gen_tests(TestLog *log, Module* module, Environment* e
 
         int64_t expected = 177;
         TEST_EQ("(ID 177)");
+    }
+
+    if (test_start(log, mv_string("type-of"))) {
+        PiType* expected =
+            mk_struct_type(&pia, 2, 
+                           "x", mk_prim_type(&pia, UInt_64),
+                           "y", mk_prim_type(&pia, Int_64));
+        TEST_EQ("(gen.type-of (struct (Struct [.x U64] [.y I64]) [.x 3] [.y 0]))");
+    }
+
+    if (test_start(log, mv_string("type-field"))) {
+        PiType* expected = mk_prim_type(&pia, Int_64);
+        TEST_EQ("(gen.type-field y (Struct [.x U64] [.y I64]))");
     }
 }

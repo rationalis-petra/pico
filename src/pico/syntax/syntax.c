@@ -236,12 +236,14 @@ String syntax_type_to_string(Syntax_t type) {
         // Meta/reflection
     case STypeOf:
         return mv_string("type-of");
-    case SDescribe:
-        return mv_string("describe");
+    case STypeField:
+        return mv_string("type-field");
     case SQuote:
         return mv_string("quote");
     case SCapture:
         return mv_string("capture");
+    case SDescribe:
+        return mv_string("describe");
     case SDevAnnotation:
         return mv_string("developer-annnotation");
     }
@@ -1304,26 +1306,11 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
         out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
     }
-    case SDescribe: {
+    case STypeField: {
         PtrArray nodes = mk_ptr_array(4, a);
-        push_ptr(mk_str_doc(mv_string("describe"), a), &nodes);
-        if (syntax.to_describe.is_path) {
-            PtrArray path_nodes = mk_ptr_array(syntax.to_describe.path.len, a);
-            for (size_t i = 0; i < syntax.to_describe.path.len; i++) {
-                push_ptr(mk_str_doc(symbol_to_string(syntax.to_describe.path.data[i], a), a), &path_nodes);
-                if (i + 1 != syntax.to_describe.path.len)
-                    push_ptr(mk_str_doc(mv_string("."), a), &path_nodes);
-            }
-            push_ptr(mv_cat_doc(path_nodes, a), &nodes);
-        } else {
-            PtrArray abv_dnoes = mk_ptr_array(4, a);
-            push_ptr(mk_str_doc(mv_string("#abv"), a), &abv_dnoes);
-            // TODO (BUG LOGIC): replace with pretty_size.
-            push_ptr(mk_str_doc(symbol_to_string(syntax.abvar.symbol, a), a), &abv_dnoes);
-            push_ptr(pretty_u64(syntax.abvar.index, a), &abv_dnoes);
-            push_ptr(pretty_ptr(syntax.abvar.value, a), &abv_dnoes);
-            push_ptr(mk_paren_doc("(", ")", mv_sep_doc(abv_dnoes, a), a), &nodes);
-        }
+        push_ptr(mk_str_doc(mv_string("type-field"), a), &nodes);
+        push_ptr(mv_str_doc(symbol_to_string(syntax.type_field.field, a), a), &nodes);
+        push_ptr(pretty_syntax_internal(syntax.type_field.type, tape, ctx, a), &nodes);
         out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
     }
@@ -1345,6 +1332,29 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
         };
         Document* raw_doc = pretty_rawtree(raw, a);
         out = mk_paren_doc("(capture ", ")", mv_nest_doc(2, raw_doc, a), a);
+        break;
+    }
+    case SDescribe: {
+        PtrArray nodes = mk_ptr_array(4, a);
+        push_ptr(mk_str_doc(mv_string("describe"), a), &nodes);
+        if (syntax.to_describe.is_path) {
+            PtrArray path_nodes = mk_ptr_array(syntax.to_describe.path.len, a);
+            for (size_t i = 0; i < syntax.to_describe.path.len; i++) {
+                push_ptr(mk_str_doc(symbol_to_string(syntax.to_describe.path.data[i], a), a), &path_nodes);
+                if (i + 1 != syntax.to_describe.path.len)
+                    push_ptr(mk_str_doc(mv_string("."), a), &path_nodes);
+            }
+            push_ptr(mv_cat_doc(path_nodes, a), &nodes);
+        } else {
+            PtrArray abv_dnoes = mk_ptr_array(4, a);
+            push_ptr(mk_str_doc(mv_string("#abv"), a), &abv_dnoes);
+            // TODO (BUG LOGIC): replace with pretty_size.
+            push_ptr(mk_str_doc(symbol_to_string(syntax.abvar.symbol, a), a), &abv_dnoes);
+            push_ptr(pretty_u64(syntax.abvar.index, a), &abv_dnoes);
+            push_ptr(pretty_ptr(syntax.abvar.value, a), &abv_dnoes);
+            push_ptr(mk_paren_doc("(", ")", mv_sep_doc(abv_dnoes, a), a), &nodes);
+        }
+        out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
     }
     case SDevAnnotation: {

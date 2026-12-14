@@ -1,7 +1,7 @@
 #include "platform/time.h"
 #include "platform/machine_info.h"
 
-double time_to_double(PerfTime time, TimeUnit unit) {
+double time_to_double(CpuTime time, TimeUnit unit) {
     double s_mul = 1.0;
     double ns_mul = 0.000000001;
     switch (unit) {
@@ -25,8 +25,8 @@ double time_to_double(PerfTime time, TimeUnit unit) {
     return time.time_ns * ns_mul + time.time_sec * s_mul;
 }
 
-PerfTime time_diff(PerfTime start, PerfTime end) {
-    return (PerfTime) {
+CpuTime time_diff(CpuTime start, CpuTime end) {
+    return (CpuTime) {
         .time_sec = end.time_sec - start.time_sec,
         .time_ns = end.time_ns - start.time_ns,
     };
@@ -35,28 +35,28 @@ PerfTime time_diff(PerfTime start, PerfTime end) {
 #if OS_FAMILY == UNIX
 #include <time.h>
 
-PerfTime query_performance_timer() {
+CpuTime query_performance_timer() {
     struct timespec time;
     clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &time);
-    return (PerfTime) {
+    return (CpuTime) {
         .time_sec = time.tv_sec,
         .time_ns = time.tv_nsec,
     };
 }
 
-PerfTime query_mono_timer() {
+CpuTime query_mono_timer() {
     struct timespec time;
     clock_gettime(CLOCK_MONOTONIC, &time);
-    return (PerfTime) {
+    return (CpuTime) {
         .time_sec = time.tv_sec,
         .time_ns = time.tv_nsec,
     };
 }
 
-PerfTime query_realtime() {
+CpuTime query_realtime() {
     struct timespec time;
     clock_gettime(CLOCK_REALTIME, &time);
-    return (PerfTime) {
+    return (CpuTime) {
         .time_sec = time.tv_sec,
         .time_ns = time.tv_nsec,
     };

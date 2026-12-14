@@ -159,9 +159,12 @@ typedef enum TermFormer {
 
     // Formers for the meta module
     FTypeOf,
-    FDescribe,
+    FTypeField,
     FQuote,
     FCapture,
+
+    // Formers for the debug module
+    FDescribe,
 
     // Development/Debugging Terms
     FDevAnnotation,

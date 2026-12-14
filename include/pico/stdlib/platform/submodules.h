@@ -35,7 +35,7 @@ PiAllocator set_std_region_allocator(PiAllocator al);
 //void add_machine_info_module(Assembler* ass, Module* platform, Allocator* a);
 void add_platform_memory_module(Assembler* ass, Module* platform, Allocator* default_allocator, RegionAllocator* region);
 void add_gpu_module(Assembler* ass, Module* platform, RegionAllocator* region);
-void add_thread_module(Assembler* ass, Module* platform, RegionAllocator* region);
+void add_concurrency_module(Assembler* ass, Module* platform, RegionAllocator* region);
 
 // System Interaction
 // commented out modules are yet to be implemented

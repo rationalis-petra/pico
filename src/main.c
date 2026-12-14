@@ -3,6 +3,7 @@
 
 #include "platform/memory/std_allocator.h"
 #include "platform/memory/executable.h"
+#include "platform/concurrency/synchronization.h"
 #include "platform/terminal.h"
 
 #include "components/assembler/assembler.h"
@@ -31,6 +32,7 @@ int main(int argc, char** argv) {
   // Init terminal first, as other initializers may panic, therefore writing
   //   to stdout, which uses the terminal module.
   init_terminal(stdalloc);
+  init_sync(stdalloc);
 
   // Initialization order here is not important
   init_ctypes();
@@ -181,6 +183,7 @@ int main(int argc, char** argv) {
   clear_symbols();
   thread_clear_dynamic_vars();
   clear_dynamic_vars();
+  deinit_sync();
 
   return 0;
 }

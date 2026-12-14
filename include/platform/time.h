@@ -1,28 +1,17 @@
 #ifndef __PLATFORM_TIME_TIME_H
 #define __PLATFORM_TIME_TIME_H
 
+#include "data/measures.h"
 #include <stdint.h>
 
-typedef enum {
-    NanoSeconds,
-    MicroSeconds,
-    MilliSeconds,
-    Seconds,
-} TimeUnit;
+double time_to_double(CpuTime time, TimeUnit unit);
 
-typedef struct {
-    uint64_t time_sec;
-    uint64_t time_ns;
-} PerfTime;
+CpuTime time_diff(CpuTime start, CpuTime end);
 
-double time_to_double(PerfTime time, TimeUnit unit);
+CpuTime query_performance_timer();
 
-PerfTime time_diff(PerfTime start, PerfTime end);
+CpuTime query_mono_timer();
 
-PerfTime query_performance_timer();
-
-PerfTime query_mono_timer();
-
-PerfTime query_realtime();
+CpuTime query_realtime();
 
 #endif

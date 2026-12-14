@@ -94,7 +94,6 @@ static void build_comp_fn(Assembler* ass, UnaryOp op, LocationSize sz, Allocator
     build_nullary_op(Ret, ass, a, point);
 }
 
-
 String relic_u64_to_string(uint64_t u64) {
     PiAllocator pia = get_std_current_allocator();
     Allocator a = convert_to_callocator(&pia);

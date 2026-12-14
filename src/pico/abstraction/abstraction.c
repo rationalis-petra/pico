@@ -2692,27 +2692,30 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
         set_range(res, (SynRange){.term = raw.range}, ctx.tape);
         return res;
     }
-    case FDescribe: {
-        if (raw.branch.nodes.len != 2) {
+
+    case FTypeField: {
+        if (raw.branch.nodes.len < 3) {
             err.range = raw.range;
-            err.message = mk_cstr_doc("describe term former requires 1 argument!", a);
+            err.message = mk_cstr_doc("type-field term former requires 2 arguments", a);
+            throw_pi_error(ctx.point, err);
+        }
+        RawTree field = raw.branch.nodes.data[1];
+        if (!is_symbol(field)) {
+            err.range = field.range;
+            err.message = mk_cstr_doc("type-field term former requires 1st argument to be a symbol (fieldname).", a);
             throw_pi_error(ctx.point, err);
         }
 
-        SynRef abs = abstract_expr_i(raw.branch.nodes.data[1], ctx);
-        Syntax sabs = get_syntax(abs, ctx.tape);
-        SymbolArray* path = try_get_path(abs, ctx);
+        RawTree raw_term = (raw.branch.nodes.len == 3)
+            ? raw.branch.nodes.data[2]
+            : raw_slice(&raw, 2);
 
-        if (!path && sabs.type != SAbsVariable) {
-            err.range = raw.branch.nodes.data[1].range;
-            err.message = mk_cstr_doc("Describe expects argument to be a path/abs variable!", a);
-            throw_pi_error(ctx.point, err);
-        }
+        SynRef body = abstract_expr_i(raw_term, ctx);
+
         Syntax syn = {
-            .type = SDescribe,
-            .to_describe = path
-              ? (SynDescribe){.is_path = true, .path = *path}
-              : (SynDescribe){.is_path = false, .abvar = sabs.abvar},
+            .type = STypeField,
+            .type_field.field = field.atom.symbol,
+            .type_field.type = body,
         };
         SynRef res = new_syntax(ctx.tape);
         set_syntax(res, syn , ctx.tape);
@@ -2783,6 +2786,33 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
             set_range(res, (SynRange){.term = raw.range}, ctx.tape);
             return res;
         }
+    }
+    case FDescribe: {
+        if (raw.branch.nodes.len != 2) {
+            err.range = raw.range;
+            err.message = mk_cstr_doc("describe term former requires 1 argument!", a);
+            throw_pi_error(ctx.point, err);
+        }
+
+        SynRef abs = abstract_expr_i(raw.branch.nodes.data[1], ctx);
+        Syntax sabs = get_syntax(abs, ctx.tape);
+        SymbolArray* path = try_get_path(abs, ctx);
+
+        if (!path && sabs.type != SAbsVariable) {
+            err.range = raw.branch.nodes.data[1].range;
+            err.message = mk_cstr_doc("Describe expects argument to be a path/abs variable!", a);
+            throw_pi_error(ctx.point, err);
+        }
+        Syntax syn = {
+            .type = SDescribe,
+            .to_describe = path
+              ? (SynDescribe){.is_path = true, .path = *path}
+              : (SynDescribe){.is_path = false, .abvar = sabs.abvar},
+        };
+        SynRef res = new_syntax(ctx.tape);
+        set_syntax(res, syn , ctx.tape);
+        set_range(res, (SynRange){.term = raw.range}, ctx.tape);
+        return res;
     }
     case FDevAnnotation: {
         DevFlag flags = DevNone;
