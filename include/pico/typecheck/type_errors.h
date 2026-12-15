@@ -63,7 +63,7 @@ _Noreturn void type_error_app_not_family(PiType* type, SynRef app, TypeCheckCont
 _Noreturn void type_error_invalid_seal_type(PiType* type, SynRef seal, TypeCheckContext ctx);
 _Noreturn void type_error_incorrect_num_seal_args(PiType* type, SynRef seal, TypeCheckContext ctx);
 
-// Sealing
+// Unealing
 _Noreturn void type_error_invalid_unseal_type(PiType* type, SynRef unseal, TypeCheckContext ctx);
 _Noreturn void type_error_incorrect_num_unseal_binds(PiType* type, SynRef unseal, TypeCheckContext ctx);
 
@@ -105,10 +105,13 @@ _Noreturn void type_error_instance_missing_field(Range range, Symbol name, TypeC
 _Noreturn void type_error_instance_not_found(SynRef syn, PiType* instance, TypeCheckContext ctx);
 _Noreturn void type_error_ambiguous_instance(SynRef syn, PiType* instance, InstSrcArray sources, TypeCheckContext ctx);
 
+// Type Cast
+_Noreturn void type_error_name_must_use_named_type(SynRef named, PiType* type, TypeCheckContext ctx);
+
 // Type Formers
 _Noreturn void type_error_family_must_have_args(SynRef family, TypeCheckContext ctx);
 _Noreturn void type_error_kind_must_have_args(SynRef kind, TypeCheckContext ctx);
-_Noreturn void type_error_named_must_have_type(SynRef named, TypeCheckContext ctx);
+_Noreturn void type_error_named_must_have_type(SynRef named, PiType* type, TypeCheckContext ctx);
 _Noreturn void type_error_distinct_must_have_type(SynRef named, TypeCheckContext ctx);
 _Noreturn void type_error_opaque_must_have_type(SynRef named, TypeCheckContext ctx);
 _Noreturn void type_error_trait_param_not_type(SynRef trait, size_t idx, TypeCheckContext ctx);

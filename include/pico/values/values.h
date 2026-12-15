@@ -159,7 +159,6 @@ typedef enum TermFormer {
 
     // Formers for the meta module
     FTypeOf,
-    FTypeField,
     FQuote,
     FCapture,
 

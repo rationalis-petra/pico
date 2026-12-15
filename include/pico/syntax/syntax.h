@@ -122,7 +122,6 @@ typedef enum {
 
     // Meta/reflection
     STypeOf,
-    STypeField,
     SQuote,
     SCapture,
     SDescribe,
@@ -364,8 +363,7 @@ typedef struct {
 } SynIs;
 
 typedef struct {
-    Symbol name;
-    SynArray args;
+    SynRef type;
     SynRef body;
 } SynName;
 
@@ -474,11 +472,6 @@ typedef struct {
 } SynConvert;
 
 typedef struct { 
-    Symbol field;
-    SynRef type;
-} SynTypeField;
-
-typedef struct { 
     bool is_path;
     union {
         SymbolArray path;
@@ -585,7 +578,6 @@ struct Syntax {
 
         // Metaprogramming
         SynRef type_of;
-        SynTypeField type_field;
         SynDescribe to_describe;
         RawTree quoted;
         SynCapture capture;

@@ -651,9 +651,13 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
             // Procedures (inc. polymorphic procedures), Types are passed by reference (i.e. they are addresses). 
             // Dynamic Vars and instances pby value, but are guaranteed to take up 64 bits.
             if (indistinct_type.sort == TProc || indistinct_type.sort == TAll
-                || indistinct_type.sort == TType || indistinct_type.sort == TKind
+                || indistinct_type.sort == TType || indistinct_type.sort == TKind || indistinct_type.sort == TSort
                 || indistinct_type.sort == TDynamic || indistinct_type.sort == TTraitInstance) {
-                AsmResult out = build_binary_op(Mov, reg(R9, sz_64), imm64(*(uint64_t*)e.value), ass, a, point);
+                uint64_t value = indistinct_type.sort == TType ? (uint64_t)e.value : *(uint64_t*)e.value;
+                if (is_sort_or_kind(indistinct_type)) {
+                    value = (uint64_t)e.value;
+                }
+                AsmResult out = build_binary_op(Mov, reg(R9, sz_64), imm64(value), ass, a, point);
 
                 if (syn.type == SVariable) {
                     // TODO (BUG): determine how to backlink against an absolute varable
@@ -3951,10 +3955,6 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
         build_binary_op(Mov, reg(R9, sz_64), imm64((uint64_t)get_type(syn.type_of, ictx.tape)), ass, a, point);
         build_unary_op(Push, reg(R9, sz_64), ass, a, point);
         data_stack_grow(env, pi_size_of(*type));
-        break;
-    }
-    case STypeField: {
-        panic(mv_string("Internal Error: type-field should not make it to generate."));
         break;
     }
     case SQuote: {

@@ -137,6 +137,12 @@ void run_pico_stdlib_tests(TestLog* log, Target target, Allocator* a) {
             suite_end(log);
             release_subregion(subregion);
         }
+        if (suite_start(log, mv_string("pointer"))) {
+            RegionAllocator* subregion = make_subregion(region);
+            run_pico_stdlib_data_ptr_tests(log, module, env, target, subregion);
+            suite_end(log);
+            release_subregion(subregion);
+        }
         suite_end(log);
     }
 

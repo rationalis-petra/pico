@@ -811,6 +811,26 @@ _Noreturn void type_error_ambiguous_instance(SynRef syn, PiType* instance, InstS
     throw_pi_error(ctx.point, err);
 }
 
+//  Type Casts
+// ------------------------------------------------------------
+_Noreturn void type_error_name_must_use_named_type(SynRef ref, PiType* type, TypeCheckContext ctx) {
+    Allocator* a = ctx.a;
+
+    Syntax name = get_syntax(ref, ctx.tape);
+
+    PtrArray nodes = mk_ptr_array(2, a);
+    push_ptr(mv_cstr_doc("Attempting to name value with type, however, the type that is used to", a), &nodes);
+    push_ptr(mv_cstr_doc("name the value is not a named type, but is rather:", a), &nodes);
+    push_ptr(pretty_type(type, default_ptp, ctx.a), &nodes);
+
+
+    PicoError err = {
+        .range = get_range(name.name.body, ctx.tape).term,
+        .message = mv_hsep_doc(nodes, a),
+    };
+    throw_pi_error(ctx.point, err);
+}
+
 //  Type Formers
 // ------------------------------------------------------------
 _Noreturn void type_error_family_must_have_args(SynRef family, TypeCheckContext ctx) {
@@ -839,11 +859,10 @@ _Noreturn void type_error_kind_must_have_args(SynRef kind, TypeCheckContext ctx)
     throw_pi_error(ctx.point, err);
 }
 
-_Noreturn void type_error_named_must_have_type(SynRef ref, TypeCheckContext ctx) {
+_Noreturn void type_error_named_must_have_type(SynRef ref, PiType* bad, TypeCheckContext ctx) {
     Allocator* a = ctx.a;
 
     Syntax named = get_syntax(ref, ctx.tape);
-    PiType* bad = get_type(named.named_type.body, ctx.tape);
 
     PtrArray nodes = mk_ptr_array(2, a);
     push_ptr(mv_cstr_doc("Attempting to creade a named type, however, the value that is being named", a), &nodes);

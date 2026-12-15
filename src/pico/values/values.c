@@ -478,9 +478,6 @@ Document* pretty_former(TermFormer op, Allocator* a) {
     case FTypeOf:
         out = mk_str_doc(mv_string("::type-of"), a);
         break;
-    case FTypeField:
-        out = mk_str_doc(mv_string("::type-field"), a);
-        break;
     case FQuote:
         out = mk_str_doc(mv_string("::quote"), a);
         break;

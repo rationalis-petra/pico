@@ -459,7 +459,7 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     }
     case SAbsVariable: {
-        set_type(ref, untyped.abvar.type, ctx.tape);;
+        set_type(ref, untyped.abvar.type, ctx.tape);
         break;
     }
     case SProcedure: {
@@ -1645,31 +1645,13 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     }
     case SName: {
-        SynRef type_ref = new_syntax(ctx.tape);
-        set_syntax(type_ref, (Syntax) {
-                .type = SVariable,
-                .variable = untyped.name.name,
-            }, ctx.tape);
-
-        if (untyped.name.args.len > 0) {
-            SynRef application_ref = new_syntax(ctx.tape);
-            set_syntax(application_ref, (Syntax) {
-                    .type = SApplication,
-                    .application = {
-                        .function = type_ref,
-                        .args = untyped.name.args,
-                    },
-                }, ctx.tape);
-            type_ref = application_ref;
-        }
-
-        PiType* named_type = eval_type(type_ref, env, ctx);
+        PiType* named_type = eval_type(untyped.name.type, env, ctx);
         if (named_type->sort != TNamed) {
-            type_error_named_must_have_type(ref, ctx);
+            type_error_named_must_have_type(ref, named_type, ctx);
         }
 
         type_infer_i(untyped.name.body, env, ctx);
-        Range type_range = get_range(type_ref, ctx.tape).term;
+        Range type_range = get_range(untyped.name.type, ctx.tape).term;
         type_check_i(untyped.name.body, named_type->named.type, type_range, env, ctx);
 
         set_type(ref, named_type, ctx.tape);;
@@ -1962,7 +1944,7 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         PiType* type = get_type(untyped.named_type.body, ctx.tape);
         set_type(ref, type, ctx.tape);
         if (!is_kind(*type)) {
-            type_error_named_must_have_type(ref, ctx); 
+            type_error_named_must_have_type(ref, type, ctx); 
         }
         break;
     }
@@ -2169,37 +2151,6 @@ void type_infer_i(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     }
 
-    case STypeField: {
-        //PiType* src_type = unwrap_type(get_type(ref, ctx.tape), type_env_module(env), ctx.pia, ctx.a);
-        PiType* type = eval_type(untyped.type_field.type, env, ctx);
-        PiType* struct_type = unwrap_type(type, type_env_module(env), ctx.pia, a);
-        if (type->sort != TStruct) {
-            err.message = mv_cstr_doc("Cannot get type field from non-struct type.", a);
-            throw_pi_error(point, err);
-        }
-        PiType* out_type = NULL;
-        for (size_t i = 0; i < struct_type->structure.fields.len; i++) {
-            if (symbol_eq(struct_type->structure.fields.data[i].key, untyped.type_field.field))
-                out_type = struct_type->structure.fields.data[i].val;
-        }
-
-        if (!out_type) {
-            err.message = mv_cstr_doc("Cannot get find this field in the provided struct type.", a);
-            throw_pi_error(point, err);
-        }
-
-        PiType* type_type = call_alloc(sizeof(PiType), ctx.pia);
-        *type_type = (PiType) {.sort = TType};
-        set_type(ref, type_type, ctx.tape);
-
-        set_syntax(ref,
-                   (Syntax){
-                       .type = SCheckedType,
-                       .type_val = out_type,
-                   },
-                   ctx.tape);
-        break;
-    }
     case SQuote: {
         set_type(ref, get_syntax_type(), ctx.tape);;
         break;
@@ -2905,10 +2856,6 @@ void post_unify(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         post_unify(syn.type_of, env, ctx);
         break;
     }
-    case STypeField: {
-        post_unify(syn.type_field.type, env, ctx);
-        break;
-    }
     case SQuote: 
     case SCapture: 
     case SDescribe: 
@@ -3311,10 +3258,6 @@ void squash_types(SynRef ref, TypeEnv* env, TypeCheckContext ctx) {
         break;
     case STypeOf: {
         squash_types(typed.type_of, env, ctx);
-        break;
-    }
-    case STypeField: {
-        squash_types(typed.type_field.type, env, ctx);
         break;
     }
     case SQuote:

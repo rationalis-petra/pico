@@ -1745,43 +1745,14 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
         }
 
         RawTree namer = raw.branch.nodes.data[1];
-        Symbol name = {};
-        SynArray args = {};
-        if (namer.type == RawBranch) {
-            RawTreePiList name_list = namer.branch.nodes;
-            if (name_list.len < 1) {
-                err.range = namer.range;
-                err.message = mv_cstr_doc("Term former 'name' expects name list to have at least one member!", a);
-                throw_pi_error(ctx.point, err);
-            }
-            if (!is_symbol(name_list.data[0])) {
-                err.range = name_list.data[1].range;
-                err.message = mv_cstr_doc("Term former 'name' expects the first argument of name list to be a symbol!", a);
-                throw_pi_error(ctx.point, err);
-            }
-            name = name_list.data[0].atom.symbol;
-
-            args = mk_syn_array(name_list.len - 1, a);
-            for (size_t i = 1; i < name_list.len; i++) {
-                push_syn(abstract_expr_i(name_list.data[i], ctx), &args);
-            }
-        }
-
-        else if (!is_symbol(raw.branch.nodes.data[1])) {
-            err.range = raw.range;
-            err.message = mv_cstr_doc("Term former 'name' expects the first argument to be a symbol or symbol + type list!", a);
-            throw_pi_error(ctx.point, err);
-        }
-        else {
-            name = raw.branch.nodes.data[1].atom.symbol;
-        }
+        SynRef type = abstract_expr_i(namer, ctx);
 
         RawTree raw_body = (raw.branch.nodes.len == 3) ? raw.branch.nodes.data[2] : raw_slice(&raw, 2);
         SynRef body = abstract_expr_i(raw_body, ctx);
         
         Syntax syn = {
             .type = SName,
-            .name = {.name = name, .body = body, .args = args},
+            .name = {.type = type, .body = body},
         };
         SynRef res = new_syntax(ctx.tape);
         set_syntax(res, syn , ctx.tape);
@@ -2692,36 +2663,6 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
         set_range(res, (SynRange){.term = raw.range}, ctx.tape);
         return res;
     }
-
-    case FTypeField: {
-        if (raw.branch.nodes.len < 3) {
-            err.range = raw.range;
-            err.message = mk_cstr_doc("type-field term former requires 2 arguments", a);
-            throw_pi_error(ctx.point, err);
-        }
-        RawTree field = raw.branch.nodes.data[1];
-        if (!is_symbol(field)) {
-            err.range = field.range;
-            err.message = mk_cstr_doc("type-field term former requires 1st argument to be a symbol (fieldname).", a);
-            throw_pi_error(ctx.point, err);
-        }
-
-        RawTree raw_term = (raw.branch.nodes.len == 3)
-            ? raw.branch.nodes.data[2]
-            : raw_slice(&raw, 2);
-
-        SynRef body = abstract_expr_i(raw_term, ctx);
-
-        Syntax syn = {
-            .type = STypeField,
-            .type_field.field = field.atom.symbol,
-            .type_field.type = body,
-        };
-        SynRef res = new_syntax(ctx.tape);
-        set_syntax(res, syn , ctx.tape);
-        set_range(res, (SynRange){.term = raw.range}, ctx.tape);
-        return res;
-    }
     case FQuote: {
         if (raw.branch.nodes.len != 2) {
             err.range = raw.range;
@@ -2743,7 +2684,7 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
     case FCapture: {
         if (raw.branch.nodes.len != 2) {
             err.range = raw.range;
-            err.message = mk_cstr_doc("capture term former expects 1 argument!", a);
+            err.message = mk_cstr_doc("Capture term former expects 1 argument!", a);
             throw_pi_error(ctx.point, err);
         }
         
@@ -2753,9 +2694,22 @@ SynRef mk_term(TermFormer former, RawTree raw, AbstractionICtx ctx) {
         RawTree capture = raw.branch.nodes.data[1];
         if (is_symbol(capture)) {
             ShadowEntry entry = shadow_env_lookup(capture.atom.symbol, ctx.env);
-            if (entry.type == SGlobal) {
+            switch (entry.type) {
+            case SShadowed: {
+            case SLocal:
+                err.range = raw.range;
+                err.message = mk_cstr_doc("You are attempting to capture the value of a local varible. Capture only works with global variables.", a);
+                throw_pi_error(ctx.point, err);
+            }
+            case SGlobal: {
                 value = entry.value;
                 type = entry.vtype;
+                break;
+            }
+            case SErr:
+                err.range = raw.range;
+                err.message = mv_cstr_doc("Error: symbol is unbound: ", a);
+                throw_pi_error(ctx.point, err);
             }
             
             Syntax syn = {
@@ -3766,7 +3720,7 @@ SynRef resolve_module_projector(Range range, SynRef source, RawTree* msym, Abstr
                 Syntax syn = {
                     .type = SAbsVariable,
                     .abvar.index = 0,
-                    .abvar.value = is_sort_or_kind(e->type) ? &e->value : e->value,
+                    .abvar.value = e->value,
                     .abvar.type = &e->type,
                     .abvar.symbol = msym->atom.symbol,
                     .abvar.source = m,

@@ -206,10 +206,6 @@ void add_gen_module(Assembler* ass, Module* meta, RegionAllocator* region) {
     name = string_to_name(mv_string("type-of"));
     add_def(module, name, type, &former, null_segments, NULL);
 
-    former = FTypeField;
-    name = string_to_name(mv_string("type-field"));
-    add_def(module, name, type, &former, null_segments, NULL);
-
     former = FQuote;
     name = string_to_name(mv_string("quote"));
     add_def(module, name, type, &former, null_segments, NULL);

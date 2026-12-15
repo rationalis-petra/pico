@@ -236,8 +236,6 @@ String syntax_type_to_string(Syntax_t type) {
         // Meta/reflection
     case STypeOf:
         return mv_string("type-of");
-    case STypeField:
-        return mv_string("type-field");
     case SQuote:
         return mv_string("quote");
     case SCapture:
@@ -828,16 +826,7 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
     case SName: {
         PtrArray nodes = mk_ptr_array(3, a);
         push_ptr(mv_style_doc(former_style, mk_cstr_doc("name", a), a), &nodes);
-        if (syntax.name.args.len > 0) {
-            PtrArray name_nodes = mk_ptr_array(syntax.name.args.len + 1, a);
-            push_ptr(mv_str_doc(symbol_to_string(syntax.name.name, a), a), &name_nodes);
-            for (size_t i = 0; i < syntax.name.args.len; i++) {
-                push_ptr(pretty_syntax_internal(syntax.name.args.data[i], tape, ctx, a), &name_nodes);
-            }
-            push_ptr(mv_nest_doc(2, mv_group_doc(mk_paren_doc("[", "]", mv_sep_doc(name_nodes, a), a), a), a), &nodes);
-        } else {
-            push_ptr(mv_str_doc(symbol_to_string(syntax.name.name, a), a), &nodes);
-        }
+        push_ptr(pretty_syntax_internal(syntax.name.type, tape, ctx, a), &nodes);
         push_ptr(pretty_syntax_internal(syntax.name.body, tape, ctx, a), &nodes);
         out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
@@ -1303,14 +1292,6 @@ Document* pretty_syntax_internal(SynRef ref, SynTape tape, PrettyContext ctx, Al
         PtrArray nodes = mk_ptr_array(4, a);
         push_ptr(mk_str_doc(mv_string("type-of"), a), &nodes);
         push_ptr(pretty_syntax_internal(syntax.type_of, tape, ctx, a), &nodes);
-        out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
-        break;
-    }
-    case STypeField: {
-        PtrArray nodes = mk_ptr_array(4, a);
-        push_ptr(mk_str_doc(mv_string("type-field"), a), &nodes);
-        push_ptr(mv_str_doc(symbol_to_string(syntax.type_field.field, a), a), &nodes);
-        push_ptr(pretty_syntax_internal(syntax.type_field.type, tape, ctx, a), &nodes);
         out = mk_paren_doc("(", ")", mv_sep_doc(nodes, a), a);
         break;
     }

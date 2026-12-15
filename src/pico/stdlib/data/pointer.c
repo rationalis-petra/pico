@@ -13,8 +13,9 @@ void add_pointer_module(Target target, Module *data, RegionAllocator* region) {
     };
     add_import_all(&imports.clauses, &ra, 2, "lang", "relic");
     add_import_all(&imports.clauses, &ra, 1, "num");
-    add_import_all(&imports.clauses, &ra, 2, "core", "prim");
+    add_import_all(&imports.clauses, &ra, 1, "data");
     add_import_all(&imports.clauses, &ra, 2, "abs", "lifetime");
+    add_import_all(&imports.clauses, &ra, 2, "meta", "gen");
     add_import_all(&imports.clauses, &ra, 1, "platform");
 
     ReExports re_exports = (ReExports) {
@@ -55,7 +56,38 @@ void add_pointer_module(Target target, Module *data, RegionAllocator* region) {
     const char* null_fn = "(def null all [A] (name (Ptr A) (address.num-to-address 0)))";
     compile_toplevel(null_fn, module, target, &point, &pi_point, region);
 
-    // Zoom: (zoom <field> <pointer>) => (name (field-type <field> (type-of pointer)) (address.inc (unname pointer) (offset-of <field> pointer)))
+    // Zoom: (zoom <field> <pointer>) => 
+    //   (name (Ptr (type-of (. <field> ^pointer)))
+    //         (address.inc (unname pointer) (offset-of <field> (type-of ^pointer))))
+    const char *zoom_macro = 
+        "(def zoom macro proc [terms] labels\n"
+        "  (seq \n"
+        "    (when (u64.!= terms.len 3) (go-to error \"zoom requires 2 terms: field and pointer\"))\n"
+        "    [let! field (list.elt 1 terms)]\n"
+        "    [let! pointer (list.elt 2 terms)]\n"
+        "    [let! wrange (get-terms-range terms)]\n"
+        "    [let! struct-type Syntax:node wrange :expr \n"
+        "                 (list.list (capture type-of) \n"
+        "                            (Syntax:node wrange :expr (list.list (capture get) pointer)))]\n"
+        "    [let! field-type Syntax:node wrange :expr \n"
+        "                 (list.list (capture type-of) \n"
+        "                            (Syntax:node wrange :expr (list.list (capture .) field (Syntax:node wrange :expr (list.list (capture get) pointer)))))]\n"
+        "    (:ok (Syntax:node wrange :expr\n"
+        "      (list.list \n"
+        "        (capture name)\n"
+        //       (Ptr (field-type <field> (type-of ^pointer)))
+        "        (Syntax:node wrange :expr\n"
+        "          (list.list (capture Ptr) field-type))\n"
+        //       (address.inc (unname pointer) (offset-of <field> (type-of ^pointer)))
+        "        (Syntax:node wrange :expr\n" 
+        "          (list.list\n"
+        "            (capture address.inc)\n"
+        "            (Syntax:node wrange :expr \n"
+        "               (list.list (capture unname) pointer))\n"
+        "            (Syntax:node wrange :expr \n"
+        "              (list.list (capture offset-of) field struct-type))))))))\n"
+        "  [error [message] (:error (struct [.message message] [.range (get-terms-range terms)]))])";
+    compile_toplevel(zoom_macro, module,target,  &point, &pi_point, region);
 
     const char *new_fn = 
         "(def new all [A] proc [(v A)] seq\n"

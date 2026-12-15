@@ -15,7 +15,6 @@ void add_list_module(Target target, Module *data, RegionAllocator* region) {
     add_import_all(&imports.clauses, &ra, 2, "core", "prim");
     add_import_all(&imports.clauses, &ra, 2, "meta", "gen");
     add_import_all(&imports.clauses, &ra, 2, "platform", "memory");
-    add_import_all(&imports.clauses, &ra, 2, "data", "pointer");
     add_import(&imports.clauses, &ra, 2, "data", "slice");
 
     add_import_flags(&imports.clauses, &ra, ImportTypes | ImportInstances,
@@ -159,22 +158,22 @@ void add_list_module(Target target, Module *data, RegionAllocator* region) {
     // Imperative Interface
     const char *list_push_fn =
         "(def push all [A] proc [(val A) (l (Ptr (List A)))] \n"
-        "  let [lst (get l)]\n"
+        "  let [lst (address.load {(List A)} (unname l))]\n"
         "    (if (u64.< lst.len lst.data.len)\n"
-        "      (seq (eset lst.len val lst) (set l (struct lst [.len (u64.+ lst.len 1)])))\n"
+        "      (seq (eset lst.len val lst) (address.store {(List A)} (unname l) (struct lst [.len (u64.+ lst.len 1)])))\n"
         "      (panic {Unit} \"unimplemented: grow on list push\")))";
     compile_toplevel(list_push_fn, module, target, &point, &pi_point, region);
 
     const char *list_pop_fn =
         "(def pop all [A] proc [(lst (Ptr (List A)))] seq\n"
-        "  [let! old (get lst)]\n"
-        "  (set lst (struct old [.len (u64.- old.len 1)]))\n"
+        "  [let! old (address.load {(List A)} (unname lst))]\n"
+        "  (address.store {(List A)} (unname lst) (struct old [.len (u64.- old.len 1)]))\n"
         "  (elt (u64.- old.len 1) old))\n";
     compile_toplevel(list_pop_fn, module, target, &point, &pi_point, region);
 
     const char *list_clear_fn =
         "(def clear all [A] proc [(l (Ptr (List A)))] \n"
-        "  (set l (struct (get l) [.len 0])))";
+        "  (address.store {(List A)} (unname l) (struct (address.load {(List A)} (unname l)) [.len 0])))";
     compile_toplevel(list_clear_fn, module, target, &point, &pi_point, region);
 
     /**
