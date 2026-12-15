@@ -83,6 +83,8 @@ LinkData bd_generate_toplevel(TopLevel top, Environment* env, CodegenContext ctx
 
         while (procs_to_generate.len != 0) {
             ProcDefer deferred = pop_proc_defer(&procs_to_generate);
+            // Note that a function starts at this position
+            // Linking is taken care of by generate_deferred_proc.
             push_u64(get_pos(ctx.target.code_aux), &links.links.code_starts);
             generate_deferred_proc(deferred, a_env, ictx);
         }
@@ -752,7 +754,6 @@ void generate_i(SynRef ref, AddressEnv* env, InternalContext ictx) {
 
         // Generate procedure value (push the address onto the stack)
         AsmResult out = build_binary_op(Mov, reg(RAX, sz_64), imm64((uint64_t)all_address), ass, a, point);
-        backlink_code(target, out.backlink, links);
         build_unary_op(Push, reg(RAX, sz_64), ass, a, point);
         data_stack_grow(env, ADDRESS_SIZE);
 
@@ -4209,6 +4210,7 @@ void generate_deferred_proc(ProcDefer deferred, AddressEnv* env, InternalContext
 
         if (!deferred.in_poly_instance) {
             // We link differently for polymorphic instances
+            target.target = deferred.backlink_from;
             backlink_code(target, deferred.backlink, links);
         }
         // Now, change the target and the assembler, such that code is now
